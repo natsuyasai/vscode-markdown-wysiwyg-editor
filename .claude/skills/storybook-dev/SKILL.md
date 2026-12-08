@@ -103,10 +103,10 @@ play: async ({ canvasElement, args }) => {
 cd ./webview-ui
 
 # Storybookテスト
-npm run test:story
+pnpm run test:story
 
 # ユニットテスト
-npm run test:unit
+pnpm run test:unit
 ```
 
 ## Storyのimport規約
