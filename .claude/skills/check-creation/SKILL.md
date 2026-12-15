@@ -12,21 +12,21 @@ user-invocable: true
 ### 1. ルートディレクトリ（VSCode拡張機能）
 
 ```bash
-npm run format
-npm run check-types
-npm run lint
-npm test
+pnpm run format
+pnpm run check-types
+pnpm run lint
+pnpm test
 ```
 
 ### 2. webview-uiディレクトリ（React UI）
 
 ```bash
 cd ./webview-ui
-npm run format
-npm run check-types
-npm run lint
-npm run test:unit
-npm run test:story
+pnpm run format
+pnpm run check-types
+pnpm run lint
+pnpm run test:unit
+pnpm run test:story
 ```
 
 ### 3. ビルド確認（最終）
@@ -35,7 +35,7 @@ npm run test:story
 
 ```bash
 # ルートディレクトリ（webview-uiのビルドも含む本番パッケージング）
-npm run package
+pnpm run package
 ```
 
 ## エラー修正の優先順位

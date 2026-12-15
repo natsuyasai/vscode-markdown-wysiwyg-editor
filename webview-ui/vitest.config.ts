@@ -31,7 +31,7 @@ export default mergeConfig(
           plugins: [
             storybookTest({
               configDir: path.join(dirname, ".storybook"),
-              storybookScript: "npm run storybook -- --ci",
+              storybookScript: "pnpm run storybook --ci",
             }),
           ],
           test: {

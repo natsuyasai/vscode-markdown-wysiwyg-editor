@@ -50,13 +50,13 @@ t-wada（和田卓人）が推奨するTDDの進め方に従って実装を行�
 ```bash
 # 特定のテストファイルのみ実行（高速なフィードバック）
 cd ./webview-ui
-npx vitest run src/path/to/test.spec.ts
+pnpm exec vitest run src/path/to/test.spec.ts
 
 # ユニットテスト全体
-npm run test:unit
+pnpm run test:unit
 
 # Storybookテスト全体
-npm run test:story
+pnpm run test:story
 ```
 
 ### テストの書き方

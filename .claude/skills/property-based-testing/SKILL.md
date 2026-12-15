@@ -43,7 +43,7 @@ digraph judge {
 - 実行:
   ```bash
   cd ./webview-ui
-  npm run test:property
+  pnpm run test:property
   ```
 
 ## 書き方
@@ -69,7 +69,7 @@ describe("example プロパティ", () => {
 
 ## 完了条件
 
-- 対象の満たすべき性質がプロパティテストとして表現され、`npm run test:property` が通る
+- 対象の満たすべき性質がプロパティテストとして表現され、`pnpm run test:property` が通る
 - 適用対象がない場合は、その判断を明示してスキップする
 
 ## 禁止事項

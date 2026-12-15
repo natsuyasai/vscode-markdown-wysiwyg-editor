@@ -32,11 +32,11 @@ CLAUDE.mdの「セキュリティルール遵守」を具体化したチェッ�
 
 ### 3. 依存関係の脆弱性
 
-- [ ] `npm audit` を実行して既知の脆弱性を確認
+- [ ] `pnpm audit` を実行して既知の脆弱性を確認
 
   ```bash
-  npm audit
-  cd ./webview-ui && npm audit
+  # ルートで実行すると、ワークスペース全体が対象になる
+  pnpm audit
   ```
 
 - [ ] 重大度(high/critical)の脆弱性がある場合は報告
@@ -73,5 +73,5 @@ CLAUDE.mdの「セキュリティルール遵守」を具体化したチェッ�
 ### 問題なしの項目
 
 - [x] CSP設定: 適切
-- [x] npm audit: 脆弱性なし
+- [x] pnpm audit: 脆弱性なし
 ```

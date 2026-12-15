@@ -39,19 +39,24 @@ Milkdown（Crepe）を使用したリッチなMarkdownエディタで、従来�
 
 ### 開発環境のセットアップ
 
+Node.js 24と[pnpm](https://pnpm.io/ja/)を使用します。pnpmのバージョンは `package.json` の `packageManager` で固定しています。
+
 ```bash
-# すべての依存関係をインストール（ルート + webview-ui）
-npm run install:all
+# すべての依存関係をインストール（ルート + webview-ui のpnpmワークスペース）
+pnpm install
 ```
 
 ### ビルド
 
 ```bash
 # 開発ビルド
-npm run compile
+pnpm run compile
 
 # 本番ビルド（VSIXパッケージ作成用）
-npm run package
+pnpm run package
+
+# VSIXパッケージの作成
+pnpm exec vsce package --no-dependencies
 ```
 
 ## 開発
@@ -60,7 +65,7 @@ npm run package
 
 ```bash
 # 拡張機能とWebView UIの自動ビルド
-npm run watch
+pnpm run watch
 ```
 
 ### デバッグ
@@ -74,14 +79,14 @@ npm run watch
 ### ルートディレクトリ（VSCode拡張機能）
 
 ```bash
-npm run install:all      # ルートとwebview-uiの両方の依存関係をインストール
-npm run compile          # 型チェック、lint、ビルドを実行
-npm run watch            # 開発時のウォッチモード（esbuildとtsc）
-npm run package          # 本番ビルド（webview-uiのビルドも含む）
-npm run check-types      # TypeScriptの型チェック
-npm run lint             # ESLintの実行
-npm run test             # vscode-testでテスト実行
-npm run format           # Prettierでフォーマット
+pnpm run install:all     # ルートとwebview-uiの両方の依存関係をインストール
+pnpm run compile         # 型チェック、lint、ビルドを実行
+pnpm run watch           # 開発時のウォッチモード（esbuildとtsc）
+pnpm run package         # 本番ビルド（webview-uiのビルドも含む）
+pnpm run check-types     # TypeScriptの型チェック
+pnpm run lint            # ESLintの実行
+pnpm run test            # vscode-testでテスト実行
+pnpm run format          # Prettierでフォーマット
 ```
 
 ### webview-ui ディレクトリ（React UI）
@@ -89,16 +94,16 @@ npm run format           # Prettierでフォーマット
 ```bash
 cd webview-ui
 
-npm run start            # Vite開発サーバー起動
-npm run build            # 本番ビルド
-npm run test             # 全テスト実行（unit + storybook）
-npm run test:unit        # ユニットテストのみ
-npm run test:story       # Storybookテストのみ
-npm run test:property    # プロパティベーステスト
-npm run storybook        # Storybook開発サーバー（ポート6006）
-npm run check-types      # TypeScriptの型チェック
-npm run lint             # ESLint + Markuplintの実行
-npm run format           # Prettierでフォーマット
+pnpm run start           # Vite開発サーバー起動
+pnpm run build           # 本番ビルド
+pnpm run test            # 全テスト実行（unit + storybook）
+pnpm run test:unit       # ユニットテストのみ
+pnpm run test:story      # Storybookテストのみ
+pnpm run test:property   # プロパティベーステスト
+pnpm run storybook       # Storybook開発サーバー（ポート6006）
+pnpm run check-types     # TypeScriptの型チェック
+pnpm run lint            # ESLint + Markuplintの実行
+pnpm run format          # Prettierでフォーマット
 ```
 
 ## テスト
@@ -107,11 +112,11 @@ npm run format           # Prettierでフォーマット
 
 ```bash
 # ルートディレクトリ
-npm run check-types && npm run lint && npm test
+pnpm run check-types && pnpm run lint && pnpm test
 
 # webview-uiディレクトリ
 cd webview-ui
-npm run check-types && npm run lint && npm test
+pnpm run check-types && pnpm run lint && pnpm test
 ```
 
 ### テスト構成
@@ -123,7 +128,7 @@ webview-ui（Vitest）では次のテストプロジェクトを構成してい�
 - `gherkin-browser`: 実ブラウザで実行するGherkin（`*.browser.feature` + `*.browser.steps.ts`）
 
 拡張機能側は、vscode-test（mocha）の中でcucumber-jsを実行します（`src/test/features/**`）。
-`npm run test:extension` を実行する前に、`npm run compile-tests` と `node esbuild.js` で `out/` と `dist/` を用意してください（`npm test` の `pretest` が実施します）。
+`pnpm run test:extension` を実行する前に、`pnpm run compile-tests` と `node esbuild.js` で `out/` と `dist/` を用意してください（`pnpm test` の `pretest` が実施します）。
 
 ## アーキテクチャ
 

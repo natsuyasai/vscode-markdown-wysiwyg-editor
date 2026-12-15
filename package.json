@@ -100,37 +100,41 @@
     }
   },
   "scripts": {
-    "install:all": "npm install && cd webview-ui && npm install",
-    "start:webview": "cd webview-ui && npm run start",
-    "build:webview": "cd webview-ui && npm run build",
-    "vscode:prepublish": "npm run package",
-    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "install:all": "pnpm install",
+    "start:webview": "pnpm -C webview-ui run start",
+    "build:webview": "pnpm -C webview-ui run build",
+    "vscode:prepublish": "pnpm run package",
+    "compile": "pnpm run check-types && pnpm run lint && node esbuild.js",
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "npm run check-types && npm run lint && npm run build:webview && node esbuild.js --production",
+    "package": "pnpm run check-types && pnpm run lint && pnpm run build:webview && node esbuild.js --production",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "pretest": "pnpm run compile-tests && pnpm run compile && pnpm run lint",
     "check-types": "tsc --noEmit",
-    "lint": "eslint src && cd webview-ui && npm run lint",
-    "test": "npm run test:extension && cd webview-ui && npm run test",
+    "lint": "eslint src && pnpm -C webview-ui run lint",
+    "test": "pnpm run test:extension && pnpm -C webview-ui run test",
     "test:extension": "vscode-test",
-    "format": "prettier --write \"src/**/*.ts\" && cd webview-ui && npm run format",
-    "package-extension": "vsce package"
+    "format": "prettier --write \"src/**/*.ts\" && pnpm -C webview-ui run format",
+    "package-extension": "vsce package --no-dependencies"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^13.3.0",
+    "@eslint/js": "^9.39.5",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.6",
     "@types/pako": "^2.0.4",
     "@types/vscode": "^1.99.0",
+    "@typescript-eslint/parser": "^8.73.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "fast-check": "^4.10.3",
+    "globals": "^14.0.0",
     "npm-run-all": "^4.1.5",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
@@ -141,7 +145,5 @@
     "pako": "^3.0.3",
     "yaml": "^2.9.1"
   },
-  "overrides": {
-    "mocha": "^12.0.3"
-  }
+  "packageManager": "pnpm@12.26.0"
 }

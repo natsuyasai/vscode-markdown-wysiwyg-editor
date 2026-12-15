@@ -1,0 +1,17 @@
+packages:
+  - webview-ui
+
+overrides:
+  # mocha: @vscode/test-cli が要求する旧メジャーを置き換える
+  mocha: ^12.0.3
+  # katex: mermaid などが要求する旧版を置き換える
+  katex: ^0.19.0
+
+# 依存のインストール時スクリプトは、ここで true にしたものだけが実行される
+allowBuilds:
+  esbuild: true
+  # 以下はビルド済みバイナリが同梱または optionalDependencies で配布されるため、実行しない
+  "@parcel/watcher": false
+  "@vscode/vsce-sign": false # 署名の検証用。vsce package では使わない
+  fsevents: false
+  unrs-resolver: false

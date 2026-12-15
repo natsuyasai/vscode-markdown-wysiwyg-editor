@@ -16,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - TDDおよびテスト駆動開発で実装する際は、すべてt-wadaの推奨する進め方に従ってください。
 - リファクタリングはMartin Fowlerが推奨する進め方に従ってください。
 - セキュリティルールに従うこと。
-- 実装完了時に必ず「npm run check-types」と「npm run lint」を実行し、エラーや警告がない状態としてください。
+- 実装完了時に必ず「pnpm run check-types」と「pnpm run lint」を実行し、エラーや警告がない状態としてください。
 - エラーや警告が発生する場合は、必ず修正してください。
 - Before doing any UI, frontend or React development, ALWAYS call the storybook MCP server to get further instructions.
 - SKILLとして定義が必要なものが出てきた場合は、skilsフォルダに専用のskillとして保存してください
@@ -26,40 +26,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### ルートディレクトリ（VSCode拡張機能）
 
 ```bash
-npm run install:all      # ルートとwebview-uiの両方の依存関係をインストール
-npm run compile          # 型チェック、lint、ビルドを実行
-npm run watch            # 開発時のウォッチモード（esbuildとtsc）
-npm run package          # 本番ビルド（webview-uiのビルドも含む）
-npm run check-types      # TypeScriptの型チェック
-npm run lint             # ESLintの実行
-npm run test             # 拡張機能（vscode-test）とwebview-uiのテストを実行
-npm run test:extension   # 拡張機能側のみ（事前に compile-tests と dist のビルドが必要）
-npm run format           # Prettierでフォーマット
+pnpm run install:all     # ルートとwebview-uiの両方の依存関係をインストール
+pnpm run compile         # 型チェック、lint、ビルドを実行
+pnpm run watch           # 開発時のウォッチモード（esbuildとtsc）
+pnpm run package         # 本番ビルド（webview-uiのビルドも含む）
+pnpm run check-types     # TypeScriptの型チェック
+pnpm run lint            # ESLintの実行
+pnpm run test            # 拡張機能（vscode-test）とwebview-uiのテストを実行
+pnpm run test:extension  # 拡張機能側のみ（事前に compile-tests と dist のビルドが必要）
+pnpm run format          # Prettierでフォーマット
 ```
 
 ### webview-ui ディレクトリ（React UI）
 
 ```bash
-npm run start            # Vite開発サーバー起動
-npm run build            # 本番ビルド
-npm run test             # 全テスト実行（unit + storybook）
-npm run test:unit        # ユニットテストのみ
-npm run test:story       # Storybookテストのみ
-npm run test:property    # プロパティベーステスト
-npm run storybook        # Storybook開発サーバー（ポート6006）
-npm run check-types      # TypeScriptの型チェック
-npm run lint             # ESLint + Markuplintの実行
-npm run format           # Prettierでフォーマット
+pnpm run start           # Vite開発サーバー起動
+pnpm run build           # 本番ビルド
+pnpm run test            # 全テスト実行（unit + storybook）
+pnpm run test:unit       # ユニットテストのみ
+pnpm run test:story      # Storybookテストのみ
+pnpm run test:property   # プロパティベーステスト
+pnpm run storybook       # Storybook開発サーバー（ポート6006）
+pnpm run check-types     # TypeScriptの型チェック
+pnpm run lint            # ESLint + Markuplintの実行
+pnpm run format          # Prettierでフォーマット
 ```
 
 ### 品質チェック（実装完了時に両方のディレクトリで実行）
 
 ```bash
 # ルートディレクトリ
-npm run check-types && npm run lint && npm test
+pnpm run check-types && pnpm run lint && pnpm test
 
 # webview-uiディレクトリ
-npm run check-types && npm run lint && npm test
+pnpm run check-types && pnpm run lint && pnpm test
 ```
 
 ## アーキテクチャ
@@ -127,8 +127,8 @@ vscode-test（mocha）で実行する。`src/test/cucumber.test.ts` の中でcuc
 - `webview-ui/.storybook/vitest.setup.ts` に `setProjectAnnotations` という文字列を書かない。コメント内でも、addon-vitestがpreviewの自動適用をスキップしStorybookテストがすべて失敗する。
 - jsdomのstepでは `vi.mock` を使わず、`vi.spyOn` を使い、後で必ず復元する。
 - ブラウザのstepでは `expect.element(..., { timeout: 1000 })` のようにtimeoutを明示する。指定しないと失敗が「Step timed out」としか表示されない。
-- `out/` に古いコンパイル済みstepが残っていると、ambiguous stepのエラーになる。step定義を移動・改名したときは `out/` を削除してから `npm run compile-tests` をやり直す。
-- `npm run test:extension` は `dist/` が必要。先に `node esbuild.js`（または `npm run compile`）でビルドする。
+- `out/` に古いコンパイル済みstepが残っていると、ambiguous stepのエラーになる。step定義を移動・改名したときは `out/` を削除してから `pnpm run compile-tests` をやり直す。
+- `pnpm run test:extension` は `dist/` が必要。先に `node esbuild.js`（または `pnpm run compile`）でビルドする。
 - Viteの依存再最適化によるリロードで、`Failed to fetch dynamically imported module` が一度だけ発生することがある。コードの問題ではないので、もう一度実行する。
 
 ### パスエイリアス

@@ -65,10 +65,10 @@ Martin Fowlerが推奨するリファクタリングの進め方に従って、�
 ```bash
 # webview-ui のユニットテスト
 cd ./webview-ui
-npm run test:unit
+pnpm run test:unit
 
 # 特定ファイルのみ
-npx vitest run tests/path/to/test.spec.ts
+pnpm exec vitest run tests/path/to/test.spec.ts
 ```
 
 ## 禁止事項
