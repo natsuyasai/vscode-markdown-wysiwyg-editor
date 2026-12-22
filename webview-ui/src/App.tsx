@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import styles from "./App.module.scss";
-import { ContextMenu } from "./components/ContextMenu";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { MarkdownViewer } from "./components/MarkdownViewer";
 import { MergeConflictNotice } from "./components/MergeConflictNotice";
@@ -8,6 +7,7 @@ import { MilkdownEditor } from "./components/MilkdownEditor";
 import { useCustomCss } from "./hooks/useCustomCss";
 import { useExport } from "./hooks/useExport";
 import { useExtensionMessages } from "./hooks/useExtensionMessages";
+import { useExtensionRequests } from "./hooks/useExtensionRequests";
 import { useHistoryKeys } from "./hooks/useHistoryKeys";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLinkHandler } from "./hooks/useLinkHandler";
@@ -60,8 +60,9 @@ export default function App() {
   // リンクハンドラ
   useLinkHandler();
 
-  // エクスポート機能
-  const { contextMenuItems } = useExport({ markdown, themeSetting, theme });
+  // エクスポート機能（コマンドや右クリックメニューから、拡張機能を経由して要求される）
+  const exportDocument = useExport({ markdown, themeSetting, theme });
+  useExtensionRequests(exportDocument);
 
   // グローバルキーボードショートカット（Windows/Linux は Ctrl+S、macOS は Cmd+S で保存）
   useKeyboardShortcuts({
@@ -108,22 +109,20 @@ export default function App() {
           />
           {hasMergeConflict && <MergeConflictNotice onDismiss={dismissMergeConflict} />}
         </header>
-        <ContextMenu items={contextMenuItems}>
-          <main className={styles.main}>
-            {readonly ? (
-              <MarkdownViewer value={markdown} theme={theme} baseUri={baseUriRef.current} />
-            ) : (
-              <MilkdownEditor
-                value={markdown}
-                onChange={setMarkdown}
-                theme={theme}
-                readonly={false}
-                baseUri={baseUriRef.current}
-                onContentLoaded={handleBaselineLoaded}
-              />
-            )}
-          </main>
-        </ContextMenu>
+        <main className={styles.main}>
+          {readonly ? (
+            <MarkdownViewer value={markdown} theme={theme} baseUri={baseUriRef.current} />
+          ) : (
+            <MilkdownEditor
+              value={markdown}
+              onChange={setMarkdown}
+              theme={theme}
+              readonly={false}
+              baseUri={baseUriRef.current}
+              onContentLoaded={handleBaselineLoaded}
+            />
+          )}
+        </main>
       </div>
     </>
   );

@@ -11,7 +11,11 @@ export type MessageType =
   | "openFile"
   | "exportHtml"
   | "exportPdf"
-  | "exportBlogHtml";
+  | "exportBlogHtml"
+  | "flushed";
+
+/** エクスポートの形式（同名のメッセージ種別で要求する） */
+export type ExportFormat = "exportHtml" | "exportBlogHtml" | "exportPdf";
 
 export interface Message {
   type: MessageType;
@@ -104,4 +108,10 @@ export interface ExportPdfMessage extends Message {
 export interface ExportBlogHtmlMessage extends Message {
   type: "exportBlogHtml";
   payload?: ExportDiagramImages;
+}
+
+/** requestFlush への応答（未反映の編集は、先に update で送ってある） */
+export interface FlushedMessage extends Message {
+  type: "flushed";
+  payload: { requestId: string };
 }
