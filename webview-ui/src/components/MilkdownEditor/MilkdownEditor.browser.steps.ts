@@ -91,7 +91,9 @@ async function openEditor(world: QuickPickleWorldInterface, markdown: string): P
 
 /** 見出しのレベルは、アウトラインの字下げ（(レベル-1)*12+8 px）から求める */
 function outlineItems(): { level: number; text: string }[] {
-  const links = document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Outline"] a');
+  const links = document.querySelectorAll<HTMLButtonElement>(
+    'nav[aria-label="アウトライン"] li button'
+  );
   return [...links].map((link) => ({
     level: (Number.parseInt(link.style.paddingLeft, 10) - 8) / 12 + 1,
     text: link.textContent ?? "",

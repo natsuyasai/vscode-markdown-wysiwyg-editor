@@ -14,13 +14,17 @@ export function useScrollPaddingTop(fixedElementRef: RefObject<HTMLElement | nul
     const root = document.documentElement;
     // 競合の通知が出ると高さが変わるため、大きさの変化を監視する
     const observer = new ResizeObserver(() => {
-      root.style.scrollPaddingTop = `${element.getBoundingClientRect().height}px`;
+      const height = `${element.getBoundingClientRect().height}px`;
+      root.style.scrollPaddingTop = height;
+      // 固定表示の要素（アウトライン）を、ツールバーの下に置くために使う
+      root.style.setProperty("--fixed-header-height", height);
     });
     observer.observe(element);
 
     return () => {
       observer.disconnect();
       root.style.scrollPaddingTop = "";
+      root.style.removeProperty("--fixed-header-height");
     };
   }, [fixedElementRef]);
 }

@@ -20,5 +20,13 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  // hiddenだとscrollIntoViewがこの中もスクロールし、本文の開始位置がずれたまま戻らない
+  overflow: clip;
+  min-width: 0;
+}
+
+// ツールバーの操作（フォーカス）で本文がスクロールしないようにする。
+// 固定ツールバーの中は scroll-padding-top の範囲のため、そのままだと画面外とみなされる
+.toolbar :global(*) {
+  scroll-margin-top: calc(-1 * var(--fixed-header-height, 0px));
 }

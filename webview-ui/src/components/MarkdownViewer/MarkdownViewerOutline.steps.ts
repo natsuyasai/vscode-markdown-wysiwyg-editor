@@ -23,9 +23,9 @@ function rendered(world: QuickPickleWorldInterface): RenderResult {
 
 /** アウトライン（nav）の項目: リンク先のIDとテキスト */
 function outlineItems(world: QuickPickleWorldInterface): { id: string; text: string }[] {
-  const links = rendered(world).container.querySelectorAll<HTMLAnchorElement>("nav a");
+  const links = rendered(world).container.querySelectorAll<HTMLButtonElement>("nav li button");
   return [...links].map((link) => ({
-    id: (link.getAttribute("href") ?? "").replace(/^#/, ""),
+    id: link.dataset.headingId ?? "",
     text: link.textContent ?? "",
   }));
 }

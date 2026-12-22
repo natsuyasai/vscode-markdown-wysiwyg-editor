@@ -35,8 +35,8 @@ describe("MarkdownViewer の見出しID", () => {
         const { container, unmount } = render(
           <MarkdownViewer value={blocks.join("\n\n")} theme="light" />
         );
-        const outlineIds = [...container.querySelectorAll<HTMLAnchorElement>("nav a")].map((a) =>
-          (a.getAttribute("href") ?? "").replace(/^#/, "")
+        const outlineIds = [...container.querySelectorAll<HTMLButtonElement>("nav li button")].map(
+          (item) => item.dataset.headingId ?? ""
         );
         const body = container.querySelector(".markdown-viewer");
         const bodyIds = [...(body?.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6") ?? [])]

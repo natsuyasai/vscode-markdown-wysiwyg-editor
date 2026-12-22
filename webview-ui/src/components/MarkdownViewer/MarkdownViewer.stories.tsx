@@ -599,7 +599,7 @@ const playMath: Story["play"] = async ({ canvasElement }) => {
     "right",
   ]);
 
-  const error = await within(body).findByText(/Mermaid Error/, {}, { timeout: 10000 });
+  const error = await within(body).findByText(/Mermaidの描画エラー/, {}, { timeout: 10000 });
   await expect(getComputedStyle(error).whiteSpace).toBe("pre-wrap");
 };
 

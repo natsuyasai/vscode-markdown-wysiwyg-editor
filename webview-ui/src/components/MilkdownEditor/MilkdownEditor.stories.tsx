@@ -485,26 +485,48 @@ export const OutlineInEditMode: Story = {
     );
 
     // アウトラインのハンバーガーボタンが存在すること
-    const hamburger = canvas.getByRole("button", { name: "Open outline" });
+    const hamburger = canvas.getByRole("button", { name: "アウトラインを開く" });
     await expect(hamburger).toBeInTheDocument();
 
-    // サイドバー（nav[aria-label="Outline"]）は初期状態では閉じている
-    const sidebar = canvasElement.querySelector<HTMLElement>('nav[aria-label="Outline"]');
+    // サイドバー（nav[aria-label="アウトライン"]）は初期状態では閉じている
+    const sidebar = canvasElement.querySelector<HTMLElement>('nav[aria-label="アウトライン"]');
     await expect(sidebar).not.toBeNull();
-    await expect(sidebar!.getAttribute("aria-hidden")).toBe("true");
+    await expect(sidebar).toHaveAttribute("inert");
 
     // ハンバーガーボタンをクリックするとサイドバーが開く
     await userEvent.click(hamburger);
-    await expect(sidebar!.getAttribute("aria-hidden")).toBe("false");
+    await expect(sidebar).not.toHaveAttribute("inert");
 
-    // サイドバー内に各見出しがリンクとして列挙されていること
+    // サイドバー内に各見出しがボタンとして列挙されていること
     const outline = within(sidebar!);
-    await expect(outline.getByRole("link", { name: "見出し1 (H1)" })).toBeInTheDocument();
-    await expect(outline.getByRole("link", { name: "見出し2 (H2)" })).toBeInTheDocument();
-    await expect(outline.getByRole("link", { name: "見出し3 (H3)" })).toBeInTheDocument();
-    await expect(outline.getByRole("link", { name: "見出し4 (H4)" })).toBeInTheDocument();
-    await expect(outline.getByRole("link", { name: "見出し5 (H5)" })).toBeInTheDocument();
-    await expect(outline.getByRole("link", { name: "見出し6 (H6)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し1 (H1)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し2 (H2)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し3 (H3)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し4 (H4)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し5 (H5)" })).toBeInTheDocument();
+    await expect(outline.getByRole("button", { name: "見出し6 (H6)" })).toBeInTheDocument();
+  },
+};
+
+export const JapaneseLabels: Story = {
+  render: () => <MilkdownEditorWrapper initialValue={"\n"} theme="light" />,
+  name: "エディタの文言が日本語",
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector(".ProseMirror p")).not.toBeNull(), {
+      timeout: 10000,
+    });
+    const paragraph = canvasElement.querySelector(".ProseMirror p") as HTMLElement;
+    await userEvent.click(paragraph);
+    await waitFor(() =>
+      expect(paragraph.getAttribute("data-placeholder")).toBe("入力してください（/ でメニュー）")
+    );
+
+    await userEvent.keyboard("/");
+    const menu = () => canvasElement.querySelector(".milkdown-slash-menu")?.textContent ?? "";
+    await waitFor(() => expect(menu()).toContain("見出し1"));
+    await expect(menu()).toContain("箇条書きリスト");
+    await expect(menu()).toContain("コードブロック");
+    await expect(menu()).not.toMatch(/Heading|Bullet|Advanced/);
   },
 };
 

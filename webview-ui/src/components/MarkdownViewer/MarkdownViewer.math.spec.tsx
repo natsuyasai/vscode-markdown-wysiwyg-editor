@@ -59,8 +59,8 @@ describe("MarkdownViewer の数式", () => {
         theme="light"
       />
     );
-    const outline = [...container.querySelectorAll("nav a")].map((a) =>
-      a.getAttribute("href")?.slice(1)
+    const outline = [...container.querySelectorAll<HTMLElement>("nav li button")].map((item) =>
+      item.getAttribute("data-heading-id")
     );
     const body = [...container.querySelectorAll(".markdown-viewer h2")].map((h) => h.id);
     expect(body).toEqual(outline);

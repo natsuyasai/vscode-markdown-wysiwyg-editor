@@ -33,14 +33,16 @@ export const EditMode: Story = {
 
     // 編集モード時のアイコンとラベルの表示確認
     await waitFor(async () => {
-      await expect(canvas.getByText("Edit")).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("button", { name: "編集中 閲覧に切り替え" })
+      ).toBeInTheDocument();
     });
 
     // 編集モードアイコンが表示されていること
     await expect(canvas.getByText("✏️")).toBeInTheDocument();
 
     // トグルボタンをクリック
-    await userEvent.click(canvas.getByText("Edit"));
+    await userEvent.click(canvas.getByRole("button", { name: "編集中 閲覧に切り替え" }));
 
     // onReadonlyChangeが呼ばれたことを検証（readonly=falseの反転でtrueが渡される）
     await expect(args.onReadonlyChange).toHaveBeenCalledWith(true);
@@ -60,14 +62,16 @@ export const ReadonlyMode: Story = {
 
     // 閲覧モード時のアイコンとラベルの表示確認
     await waitFor(async () => {
-      await expect(canvas.getByText("Readonly")).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("button", { name: "閲覧中 編集に切り替え" })
+      ).toBeInTheDocument();
     });
 
     // 閲覧モードアイコンが表示されていること
     await expect(canvas.getByText("🔒")).toBeInTheDocument();
 
     // トグルボタンをクリック
-    await userEvent.click(canvas.getByText("Readonly"));
+    await userEvent.click(canvas.getByRole("button", { name: "閲覧中 編集に切り替え" }));
 
     // onReadonlyChangeが呼ばれたことを検証（readonly=trueの反転でfalseが渡される）
     await expect(args.onReadonlyChange).toHaveBeenCalledWith(false);
@@ -87,12 +91,18 @@ export const ThemeSelector: Story = {
 
     // テーマラベルが表示されていること
     await waitFor(async () => {
-      await expect(canvas.getByText("Theme:")).toBeInTheDocument();
+      await expect(canvas.getByText("テーマ:")).toBeInTheDocument();
     });
 
     // セレクトボックスが存在し、初期値がautoであること
     const select = canvas.getByRole("combobox");
     await expect(select).toHaveValue("auto");
+
+    await expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["自動", "ライト", "ダーク"]);
 
     // テーマをlightに変更
     await userEvent.selectOptions(select, "light");
@@ -162,7 +172,7 @@ const mismatchedVsCodeTheme = (theme: "light" | "dark"): Story["decorators"] => 
 const assertToolbarColors =
   (background: string, foreground: string): Story["play"] =>
   async ({ canvasElement }) => {
-    const label = within(canvasElement).getByText("Theme:");
+    const label = within(canvasElement).getByText("テーマ:");
     const toolbar = label.closest("label")?.parentElement as HTMLElement;
 
     await expect(getComputedStyle(toolbar).backgroundColor).toBe(background);
