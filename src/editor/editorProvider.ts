@@ -240,7 +240,9 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
               extensionPath: this.context.extensionPath,
               applyWebviewText: (text) => documentSync.apply(text),
               saveWebviewText: (text) => documentSync.save(text),
-              updateWebview: () => { updateWebview(); },
+              updateWebview: () => {
+                updateWebview();
+              },
               updateTheme,
               sendDocumentInfo,
               sendSettings,

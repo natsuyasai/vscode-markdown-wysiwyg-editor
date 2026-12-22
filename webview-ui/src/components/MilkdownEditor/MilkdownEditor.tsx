@@ -209,6 +209,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       onChange(frontmatterRef.current + body);
     };
     const docChangePlugin = createDocChangePlugin(() => {
+      if (crepeRef.current !== crepe) {
+        // 初期化中か破棄後（ユーザーの編集ではない）
+        return;
+      }
       clearTimeout(outputTimer);
       outputTimer = setTimeout(notifyOutput, OUTPUT_DEBOUNCE_MS);
     });

@@ -1,5 +1,10 @@
 import type { ThemeSetting } from "@message/messageTypeToExtention";
-import type { Message, SaveImageResultMessage, ThemeKind } from "@message/messageTypeToWebview";
+import type {
+  Message,
+  SaveImageResultMessage,
+  ThemeKind,
+  UpdateMessage,
+} from "@message/messageTypeToWebview";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 
 /**
@@ -25,6 +30,15 @@ export function sendInit(markdown: string): void {
 /** Markdown更新メッセージ */
 export function sendUpdate(markdown: string): void {
   emitExtensionMessage({ type: "update", payload: markdown });
+}
+
+/** 元に戻す・やり直しの結果の更新メッセージ */
+export function sendHistoryUpdate(
+  markdown: string,
+  reason: NonNullable<UpdateMessage["reason"]>
+): void {
+  const message: UpdateMessage = { type: "update", payload: markdown, reason };
+  emitExtensionMessage(message);
 }
 
 /** VSCodeテーマ変更メッセージ（themeSettingがautoのとき追従する） */
@@ -199,4 +213,17 @@ export function pressCmdS(): void {
   window.dispatchEvent(
     new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, cancelable: true })
   );
+}
+
+/** 段落の末尾にカーソルを置いて文字を挿入する（userEvent.keyboard は contenteditable の選択範囲を扱えない） */
+export function appendTextToParagraph(paragraph: HTMLElement, text: string): void {
+  const editable = paragraph.closest<HTMLElement>("[contenteditable]");
+  editable?.focus();
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.execCommand("insertText", false, text);
 }
