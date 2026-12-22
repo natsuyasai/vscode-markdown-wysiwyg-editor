@@ -515,6 +515,25 @@ export const LanguageSelectorDoesNotCoverCode: Story = {
   },
 };
 
+const playCodeBackground: Story["play"] = async ({ canvasElement }) => {
+  const code = canvasElement.querySelector("pre code") as HTMLElement;
+
+  // インラインコードの背景色はコードブロックに付けず、preの背景だけにする
+  await expect(getComputedStyle(code).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+};
+
+export const CodeBlockBackgroundLight: Story = {
+  args: { value: "```bash\ndocker run\n```\n", theme: "light" },
+  name: "コードブロックの文字の背後に別の背景色を付けない（ライト）",
+  play: playCodeBackground,
+};
+
+export const CodeBlockBackgroundDark: Story = {
+  args: { value: "```bash\ndocker run\n```\n", theme: "dark" },
+  name: "コードブロックの文字の背後に別の背景色を付けない（ダーク）",
+  play: playCodeBackground,
+};
+
 export const LongContentDoesNotOverflow: Story = {
   args: {
     value: [
@@ -532,4 +551,64 @@ export const LongContentDoesNotOverflow: Story = {
 
     await expect(viewer.scrollWidth).toBeLessThanOrEqual(viewer.clientWidth);
   },
+};
+
+// 数式・表の寄せ・長いエラーを含むMarkdown
+const mathMarkdown = `# 数式 $E=mc^2$
+
+本文の $\\sum_{i=1}^{n} x_i$ と、金額の $5 と **太字** で $10。
+
+$$
+\\int_0^1 x^2\\,dx = \\frac{1}{3}
+$$
+
+\`\`\`latex
+\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}
+\`\`\`
+
+\`\`\`math
+e^{i\\pi} + 1 = 0
+\`\`\`
+
+構文エラー: $\\frac{$
+
+| 左 | 中央 | 右 |
+|:---|:----:|---:|
+| a | b | 100 |
+
+\`\`\`mermaid
+graph TD;
+    A-->
+\`\`\`
+`;
+
+const playMath: Story["play"] = async ({ canvasElement }) => {
+  const body = canvasElement.querySelector(".markdown-viewer") as HTMLElement;
+  await expect(body.querySelectorAll(".katex-display")).toHaveLength(3);
+  await expect(body.querySelectorAll(".katex-error")).toHaveLength(1);
+  await expect(body.querySelector("strong")).toHaveTextContent("太字");
+
+  // KaTeXのCSSが読み込まれ、MathMLは画面上は隠れている
+  const mathml = body.querySelector(".katex-mathml") as HTMLElement;
+  await expect(getComputedStyle(mathml).position).toBe("absolute");
+
+  const cells = [...body.querySelectorAll("tbody td")];
+  await expect(cells.map((cell) => getComputedStyle(cell).textAlign)).toEqual([
+    "left",
+    "center",
+    "right",
+  ]);
+
+  const error = await within(body).findByText(/Mermaid Error/, {}, { timeout: 10000 });
+  await expect(getComputedStyle(error).whiteSpace).toBe("pre-wrap");
+};
+
+export const MathLight: Story = {
+  args: { value: mathMarkdown, theme: "light" },
+  play: playMath,
+};
+
+export const MathDark: Story = {
+  args: { value: mathMarkdown, theme: "dark" },
+  play: playMath,
 };
