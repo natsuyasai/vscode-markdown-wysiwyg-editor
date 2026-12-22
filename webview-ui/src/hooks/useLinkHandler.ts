@@ -1,95 +1,112 @@
 import { OpenFileMessage } from "@message/messageTypeToExtention";
+import type { Message } from "@message/messageTypeToWebview";
 import { useEffect } from "react";
-import { LOCAL_FILE_SCHEME, parseLocalFileUri } from "../utilities/imagePathConverter";
+import { findAnchorTarget } from "../utilities/findAnchorTarget";
+import { classifyLink, type LinkTarget } from "../utilities/linkTarget";
 import { vscode } from "../utilities/vscode";
 
+/** 開いた直後の文書で、移動先の見出しが描画されるのを待つ時間の上限（ms） */
+const REVEAL_TIMEOUT_MS = 10000;
+
 /**
- * リンククリック時の処理を行うカスタムフック
- * - アンカーリンクでスクロール
- * - カスタムスキームでファイルを開く
+ * リンクの操作を扱うカスタムフック
+ * - 編集領域では、通常のクリックはカーソルの移動だけ。Ctrl（macOSはCmd）+クリックで開く
+ * - それ以外（Readonly表示・リンクのツールチップ）では、通常のクリックで開く
+ * - 拡張機能からの要求で、見出しへ移動する
  */
 export function useLinkHandler(): void {
   useEffect(() => {
-    const handleLinkClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      const anchor = target.closest("a");
-      if (!anchor) return;
+    const isMac = /Mac/.test(navigator.userAgent);
+    // 操作の案内（CSS）の表記を切り替える
+    document.documentElement.dataset.linkModifier = isMac ? "meta" : "ctrl";
+    const hasModifier = (event: MouseEvent) => (isMac ? event.metaKey : event.ctrlKey);
 
-      const href = anchor.getAttribute("href");
-      if (!href) return;
-
-      // アンカーリンク（#で始まる）の場合は対応する要素にスクロール
-      if (href.startsWith("#")) {
+    const handleMouseDown = (event: MouseEvent) => {
+      // 修飾キー付きのクリックを、エディタのブロック選択にしない
+      if (hasModifier(event) && findLink(event)?.inEditor) {
         event.preventDefault();
         event.stopPropagation();
-
-        const targetId = href.slice(1); // #を除去
-        if (targetId) {
-          scrollToHeading(targetId);
-        }
-        return;
-      }
-
-      // カスタムスキームのリンクをクリックした場合
-      if (href.startsWith(`${LOCAL_FILE_SCHEME}:`)) {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const parsed = parseLocalFileUri(href);
-        if (parsed) {
-          vscode.postMessage({
-            type: "openFile",
-            payload: {
-              filePath: parsed.filePath,
-              anchor: parsed.anchor,
-            },
-          } satisfies OpenFileMessage);
-        }
       }
     };
 
-    document.addEventListener("click", handleLinkClick, true);
+    const handleClick = (event: MouseEvent) => {
+      const link = findLink(event);
+      if (!link) return;
+
+      const target = classifyLink(link.href);
+      const opens = !link.inEditor || hasModifier(event);
+      // 外部リンクは、VS Codeがクリックを受け取って開く
+      if (opens && target.kind === "external") return;
+      // Readonly表示の、独自に開けないスキームは既定の処理のままにする
+      if (!link.inEditor && target.kind === "none") return;
+
+      // VS CodeがWebViewのリンクを開く前に止める
+      event.preventDefault();
+      event.stopPropagation();
+      if (opens) {
+        openLink(target);
+      }
+    };
+
+    let cancelReveal = () => {};
+    const handleMessage = (event: MessageEvent<Message>) => {
+      if (event.data.type !== "revealAnchor") return;
+      cancelReveal();
+      cancelReveal = revealWhenRendered((event.data.payload as { anchor: string }).anchor);
+    };
+
+    document.addEventListener("mousedown", handleMouseDown, true);
+    document.addEventListener("click", handleClick, true);
+    window.addEventListener("message", handleMessage);
     return () => {
-      document.removeEventListener("click", handleLinkClick, true);
+      cancelReveal();
+      document.removeEventListener("mousedown", handleMouseDown, true);
+      document.removeEventListener("click", handleClick, true);
+      window.removeEventListener("message", handleMessage);
     };
   }, []);
 }
 
-/**
- * 指定されたIDまたはテキストを持つ見出しにスクロールする
- */
-function scrollToHeading(targetId: string): void {
-  // react-markdownは非ASCII文字を含むhrefをパーセントエンコードするため、
-  // 見出しのidやテキストと比較できるようデコードする。
-  // 不正なパーセントエンコーディングの場合は元の値のまま処理する。
-  let decodedId = targetId;
-  try {
-    decodedId = decodeURIComponent(targetId);
-  } catch {
-    decodedId = targetId;
+/** クリックされたリンクの宛先と、編集領域の中かどうか */
+function findLink(event: MouseEvent): { href: string; inEditor: boolean } | undefined {
+  const anchor = (event.target as Element).closest("a");
+  const href = anchor?.getAttribute("href");
+  if (!anchor || href === null || href === undefined) return undefined;
+  return { href, inEditor: anchor.closest(".ProseMirror") !== null };
+}
+
+function openLink(target: LinkTarget): void {
+  if (target.kind === "anchor") {
+    scrollToAnchor(target.anchor);
+  } else if (target.kind === "local") {
+    vscode.postMessage({
+      type: "openFile",
+      payload: { filePath: target.filePath, anchor: target.anchor },
+    } satisfies OpenFileMessage);
   }
+}
 
-  // IDを正規化（小文字、空白をハイフンに変換）
-  const normalizedId = decodedId.toLowerCase().replace(/\s+/g, "-");
+function scrollToAnchor(anchor: string): boolean {
+  const target = findAnchorTarget(anchor);
+  target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return target !== undefined;
+}
 
-  // 1. 完全一致でIDを検索
-  let targetElement = document.getElementById(normalizedId);
-
-  // 2. 見つからない場合は、見出し要素をテキスト内容で検索
-  if (!targetElement) {
-    const headings = document.querySelectorAll("h1, h2, h3, h4, h5, h6");
-    for (const heading of headings) {
-      const headingText = heading.textContent?.toLowerCase().replace(/\s+/g, "-") ?? "";
-
-      // テキスト内容を正規化したものが一致するか
-      if (headingText === normalizedId) {
-        targetElement = heading as HTMLElement;
-        break;
-      }
+/** 見出しへ移動する。まだ描画されていなければ、描画されるまで待つ。戻り値で待機を取り消せる */
+function revealWhenRendered(anchor: string): () => void {
+  if (scrollToAnchor(anchor)) {
+    return () => {};
+  }
+  const observer = new MutationObserver(() => {
+    if (scrollToAnchor(anchor)) {
+      cancel();
     }
-  }
-
-  if (targetElement) {
-    targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  });
+  const timer = setTimeout(() => cancel(), REVEAL_TIMEOUT_MS);
+  const cancel = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+  };
+  observer.observe(document.body, { childList: true, subtree: true });
+  return cancel;
 }

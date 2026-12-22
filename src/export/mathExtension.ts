@@ -45,28 +45,31 @@ function stripPadding(content: string): string {
   return padded ? content.slice(1, -1) : content;
 }
 
+/** "$" で始まる文字列の先頭を、インライン数式か通常の文字に切り出す */
+function tokenizeInlineMath(src: string): Tokens.Generic | undefined {
+  const size = /^\$*/.exec(src)?.[0].length ?? 0;
+  if (size === 0) {
+    return undefined;
+  }
+  const end = findClosingEnd(src, size);
+  if (end === undefined) {
+    return literal(src.slice(0, size));
+  }
+  const raw = src.slice(0, end);
+  if (size === 1 && (/^\$\s|\s\$$/.test(raw) || /\d/.test(src[end] ?? ""))) {
+    // 開きの "$" だけを文字にし、後ろの装飾・リンク・数式は通常どおり解釈する
+    return literal("$");
+  }
+  return { type: "inlineMath", raw, text: stripPadding(raw.slice(size, -size)) };
+}
+
 const inlineMath: TokenizerAndRendererExtension = {
   name: "inlineMath",
   level: "inline",
   start(src) {
     return /(?<!\\)\$/.exec(src)?.index;
   },
-  tokenizer(src) {
-    const size = /^\$*/.exec(src)?.[0].length ?? 0;
-    if (size === 0) {
-      return undefined;
-    }
-    const end = findClosingEnd(src, size);
-    if (end === undefined) {
-      return literal(src.slice(0, size));
-    }
-    const raw = src.slice(0, end);
-    if (size === 1 && (/^\$\s|\s\$$/.test(raw) || /\d/.test(src[end] ?? ""))) {
-      // 開きの "$" だけを文字にし、後ろの装飾・リンク・数式は通常どおり解釈する
-      return literal("$");
-    }
-    return { type: "inlineMath", raw, text: stripPadding(raw.slice(size, -size)) };
-  },
+  tokenizer: tokenizeInlineMath,
   renderer(token) {
     return renderMath(token.text as string, false);
   },
@@ -102,5 +105,32 @@ const blockMath: TokenizerAndRendererExtension = {
     return `<div class="math-display">${renderMath(token.text as string, true)}</div>\n`;
   },
 };
+
+/**
+ * 強調の区切りを探す前に、インライン数式の中身を伏せる。
+ * 数式の中の "_" や "*" が、外の記号と強調の組にならないようにする（文字数は変えない）。
+ */
+export function maskInlineMath(src: string): string {
+  // "\$" を読み飛ばしながら、"$" の並びを順に調べる
+  const candidates = /\\[\s\S]|\$+/g;
+  let masked = src;
+  for (let match = candidates.exec(src); match; match = candidates.exec(src)) {
+    if (!match[0].startsWith("$")) {
+      continue;
+    }
+    const token = tokenizeInlineMath(src.slice(match.index));
+    if (token?.type !== "inlineMath") {
+      continue;
+    }
+    const size = match[0].length;
+    const end = match.index + token.raw.length;
+    masked =
+      masked.slice(0, match.index + size) +
+      "a".repeat(token.raw.length - size * 2) +
+      masked.slice(end - size);
+    candidates.lastIndex = end;
+  }
+  return masked;
+}
 
 export const mathExtensions = [blockMath, inlineMath];

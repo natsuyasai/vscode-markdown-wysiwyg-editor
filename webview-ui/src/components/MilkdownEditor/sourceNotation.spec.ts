@@ -1,16 +1,19 @@
 import type { Crepe } from "@milkdown/crepe";
-import { DOMParser } from "@milkdown/kit/prose/model";
-import { splitListItem } from "@milkdown/kit/prose/schema-list";
+import { parserCtx } from "@milkdown/kit/core";
+import { type Attrs, DOMParser, type Node } from "@milkdown/kit/prose/model";
+import { sinkListItem, splitListItem } from "@milkdown/kit/prose/schema-list";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createCrepeForTest,
   insertAfter,
+  load,
   positionAfter,
   roundtrip,
   saveAfter,
   viewOf,
 } from "../../test/crepeForTest";
+import { createExternalUpdateTransaction } from "./externalUpdate";
 
 describe("利用者が書いた記法の保持", () => {
   let crepe: Crepe;
@@ -54,6 +57,7 @@ describe("利用者が書いた記法の保持", () => {
       ["字下げしたリスト", "  - a\n    - TARGET\n  - c\n"],
       ["引用の中", "> * a\n>     * TARGET\n>         * c\n"],
       ["入れ子ごとに違う記号", "* a\n  - TARGET\n    + c\n"],
+      ["番号付きを挟んだ入れ子", "* a\n  1. TARGET\n     - c\n"],
       ["隣り合う別のリスト", "* a\n\n- TARGET\n\n* c\n"],
       ["タスク", "* [ ] a\n* [x] TARGET\n    * [ ] c\n"],
       ["項目の中のコード", "*   TARGET\n\n    ```\n    x\n\n      y\n    ```\n"],
@@ -180,5 +184,92 @@ describe("利用者が書いた記法の保持", () => {
       view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, image));
       expect(crepe.getMarkdown()).toBe("![](a.png)\n");
     });
+  });
+});
+
+describe("外部更新と記法の属性", () => {
+  let crepe: Crepe;
+
+  beforeAll(async () => {
+    crepe = await createCrepeForTest();
+  });
+
+  afterAll(async () => {
+    await crepe.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  /** 外部から `next` に更新されたときのトランザクションを適用し、置き換えた回数を返す */
+  function applyExternal(next: string): number {
+    const view = viewOf(crepe);
+    const parsed = crepe.editor.ctx.get(parserCtx)(next);
+    const tr = createExternalUpdateTransaction(view.state, parsed, { caret: "keep" });
+    view.dispatch(tr);
+    return tr.steps.length;
+  }
+
+  it.each([
+    ["箇条書き", "- "],
+    ["番号付きリスト", "1. "],
+  ])("エディタで作った%sは、書き出した内容で更新されても置き換わらない", (_name, prefix) => {
+    load(crepe, "x\n");
+    const view = viewOf(crepe);
+    view.dispatch(view.state.tr.delete(1, 2));
+    const { bullet_list, ordered_list, list_item, paragraph } = view.state.schema.nodes;
+    const item = (attrs: Attrs, ...children: Node[]) =>
+      list_item.create({ spread: false, ...attrs }, [
+        paragraph.create(null, view.state.schema.text("a")),
+        ...children,
+      ]);
+    const list =
+      prefix === "- "
+        ? bullet_list.create(null, item({}, bullet_list.create(null, item({}))))
+        : ordered_list.create(null, item({ label: "1.", listType: "ordered" }));
+    view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, list));
+    expect(applyExternal(crepe.getMarkdown())).toBe(0);
+  });
+
+  it("* のリストの中に作った入れ子も、書き出した内容で更新されても置き換わらない", () => {
+    load(crepe, "* a\n* b\n");
+    const view = viewOf(crepe);
+    const end = positionAfter(view.state.doc, "b");
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    sinkListItem(view.state.schema.nodes.list_item)(view.state, view.dispatch);
+    expect(crepe.getMarkdown()).toBe("* a\n  * b\n");
+    expect(applyExternal(crepe.getMarkdown())).toBe(0);
+  });
+
+  it.each([
+    ["*   a\n    + b\n\n1) c\n1) d\n", "- a\n  - b\n\n1. c\n2. d\n"],
+    ["![my alt](a.png)\n", "![my alt|0.50](a.png)\n"],
+    ["![my alt](a.png)\n", "![other](a.png)\n"],
+    ["https://example.com/a\n", "<https://example.com/a>\n"],
+  ])("記法だけの変更も反映し、元に戻すと元の記法に戻る: %s", (original, changed) => {
+    load(crepe, original);
+    expect(applyExternal(original)).toBe(0);
+    applyExternal(changed);
+    expect(crepe.getMarkdown()).toBe(changed);
+    applyExternal(original);
+    expect(crepe.getMarkdown()).toBe(original);
+  });
+
+  it.each([
+    ["https://example.com/a b\n", "[https://example.com/a](https://example.com/z) b\n"],
+    ["[t](https://example.com/a) b\n", "[t](https://example.com/z) b\n"],
+  ])("リンク先を編集しても、書き出しが壊れない: %s", (original, expected) => {
+    load(crepe, original);
+    const view = viewOf(crepe);
+    const mark = view.state.doc.nodeAt(1)?.marks[0];
+    const end = 1 + (view.state.doc.nodeAt(1)?.nodeSize ?? 0);
+    const attrs = { ...mark?.attrs, href: "https://example.com/z" };
+    const link = view.state.schema.marks.link.create(attrs);
+    view.dispatch(view.state.tr.removeMark(1, end).addMark(1, end, link));
+    expect(crepe.getMarkdown()).toBe(expected);
+  });
+
+  it("ドライブ文字で始まるリンクのhrefを保ちながら、書き方も保つ", () => {
+    const original = "[x](C:/docs/a.md) と https://example.com/a_b\n";
+    expect(roundtrip(crepe, original)).toBe(original);
+    expect(viewOf(crepe).dom.querySelector("a")?.getAttribute("href")).toBe("C:/docs/a.md");
   });
 });

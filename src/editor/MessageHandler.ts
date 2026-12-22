@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
 import * as path from "path";
-import * as fs from "fs";
 import {
   ExportResultMessage,
   PlantUmlResultMessage,
@@ -12,6 +11,7 @@ import {
   ExportHtmlMessage,
   ExportDiagramImages,
   ExportPdfMessage,
+  FlushedMessage,
   OpenFileMessage,
   RenderPlantUmlMessage,
   SaveImageMessage,
@@ -19,6 +19,7 @@ import {
 } from "../message/messageTypeToExtention";
 import { isValidWebviewMessage } from "../message/validateWebviewMessage";
 import { saveImageLocally } from "./imageStorage";
+import { openLocalFile } from "./openLocalFile";
 import { getPlantUmlServer } from "../plantuml/plantUmlServer";
 import {
   buildMermaidImageMap,
@@ -55,6 +56,10 @@ export interface MessageHandlerContext {
   sendDocumentInfo: () => void;
   sendSettings: () => void;
   getThemeKind: () => ThemeKind;
+  /** WebViewが未反映の編集を送り終えたことを、要求元へ知らせる */
+  completeFlush?: (requestId: string) => void;
+  /** WebViewへ最初の内容を送った後の処理 */
+  onInitialized?: () => void;
   /** エクスポートで使う VS Code の操作（省略時は VS Code 本体の操作） */
   exportOperations?: ExportOperations;
 }
@@ -76,6 +81,7 @@ export async function handleMessage(
       context.sendDocumentInfo();
       context.sendSettings();
       context.updateWebview();
+      context.onInitialized?.();
       return;
 
     case "update":
@@ -89,6 +95,14 @@ export async function handleMessage(
       // 明示保存: 反映してから保存する
       if (typeof message.payload === "string") {
         await context.saveWebviewText(message.payload);
+      }
+      return;
+
+    case "undo":
+    case "redo":
+      // コマンドはアクティブなエディタに作用するため、別のエディタを変更しないよう確認する
+      if (webviewPanel.active) {
+        await vscode.commands.executeCommand(message.type);
       }
       return;
 
@@ -109,7 +123,10 @@ export async function handleMessage(
       return;
 
     case "openFile":
-      await handleOpenFile(message as OpenFileMessage);
+      {
+        const { filePath, anchor } = (message as OpenFileMessage).payload;
+        await openLocalFile(filePath, anchor, path.dirname(document.uri.fsPath));
+      }
       return;
 
     case "exportHtml":
@@ -140,6 +157,10 @@ export async function handleMessage(
         context.getThemeKind,
         exportOperations
       );
+      return;
+
+    case "flushed":
+      context.completeFlush?.((message as FlushedMessage).payload.requestId);
       return;
   }
 }
@@ -198,34 +219,6 @@ export function chooseThemeConfigurationTarget(
   return inspected?.workspaceValue !== undefined
     ? vscode.ConfigurationTarget.Workspace
     : vscode.ConfigurationTarget.Global;
-}
-
-async function handleOpenFile(message: OpenFileMessage): Promise<void> {
-  // anchor は受け付けるが使わない（見出しへのジャンプは対象外）
-  const { filePath } = message.payload;
-  if (!(await isOpenableFilePath(filePath))) {
-    void vscode.window.showWarningMessage(
-      `Markdown WYSIWYG Editor: ファイルを開けません: ${filePath}`
-    );
-    return;
-  }
-  await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(filePath));
-}
-
-/**
- * WebView から開く要求を受けたパスが、開いてよいファイルかを判定する。
- * 絶対パスで、実在する通常のファイルだけを許可する。
- */
-export async function isOpenableFilePath(filePath: string): Promise<boolean> {
-  if (filePath === "" || !path.isAbsolute(filePath)) {
-    return false;
-  }
-  try {
-    const stat = await fs.promises.stat(filePath);
-    return stat.isFile();
-  } catch {
-    return false;
-  }
 }
 
 /** エクスポートする文書の場所と名前 */

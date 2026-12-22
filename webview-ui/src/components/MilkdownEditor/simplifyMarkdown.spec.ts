@@ -93,6 +93,11 @@ describe("書き出しの不要なエスケープ", () => {
     expect(markdown).toBe(expected);
   });
 
+  it("リストの記号と合わせて水平線になる記号は、エスケープを残す", () => {
+    const original = "* a\n* \\*\\*\n";
+    expect(roundtrip(crepe, original)).toBe(original);
+  });
+
   it("見出しと表のセルでも外す", () => {
     const original = "# a_b\n\n| a_b | c\\|d |\n| --- | --- |\n| R&D | x |\n";
     expect(roundtrip(crepe, original)).toBe(

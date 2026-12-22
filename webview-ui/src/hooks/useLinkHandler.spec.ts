@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useLinkHandler } from "@/hooks/useLinkHandler";
 
@@ -9,6 +9,47 @@ vi.mock("@/utilities/vscode", () => ({
     postMessage: vi.fn(),
   },
 }));
+
+function appendLink(parent: HTMLElement, href: string): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.setAttribute("href", href);
+  link.textContent = "link";
+  parent.appendChild(link);
+  return link;
+}
+
+function appendHeading(parent: HTMLElement, text: string): HTMLHeadingElement {
+  const heading = document.createElement("h2");
+  heading.textContent = text;
+  heading.scrollIntoView = vi.fn();
+  parent.appendChild(heading);
+  return heading;
+}
+
+/** クリックし、既定の動作が止められたかと、要素まで届いたかを返す */
+function click(
+  element: HTMLElement,
+  init: MouseEventInit = {}
+): { defaultPrevented: boolean; reachedTarget: boolean } {
+  let reachedTarget = false;
+  let defaultPrevented = false;
+  const onClick = (event: Event) => {
+    reachedTarget = true;
+    defaultPrevented = event.defaultPrevented;
+    // jsdomでの画面遷移を避ける
+    event.preventDefault();
+  };
+  element.addEventListener("click", onClick);
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+  act(() => {
+    element.dispatchEvent(event);
+  });
+  element.removeEventListener("click", onClick);
+  return {
+    defaultPrevented: reachedTarget ? defaultPrevented : event.defaultPrevented,
+    reachedTarget,
+  };
+}
 
 describe("useLinkHandler", () => {
   let container: HTMLDivElement;
@@ -56,74 +97,156 @@ describe("useLinkHandler", () => {
     });
   });
 
-  it("カスタムスキームリンクのクリックでpostMessageが呼ばれること", async () => {
+  it("ローカルファイルへのリンクのクリックで、書かれた表記のパスとアンカーを送ること", async () => {
     const { vscode } = await import("@/utilities/vscode");
-
-    // リンクを作成
-    const link = document.createElement("a");
-    link.href = "vscode-local-file:%2Fpath%2Fto%2Ffile.md";
-    link.textContent = "Open file";
-    container.appendChild(link);
-
+    const link = appendLink(container, "sub/other.md#target");
     renderHook(() => useLinkHandler());
 
-    // クリックイベントをシミュレート
-    act(() => {
-      link.click();
-    });
+    const event = click(link);
 
+    expect(event.defaultPrevented).toBe(true);
     expect(vscode.postMessage).toHaveBeenCalledWith({
       type: "openFile",
-      payload: {
-        filePath: "/path/to/file.md",
-        anchor: undefined,
-      },
+      payload: { filePath: "sub/other.md", anchor: "#target" },
     });
   });
 
-  it("カスタムスキームリンクにアンカーが含まれる場合、アンカーも渡されること", async () => {
+  it("外部リンクのクリックは、VS Codeの既定の処理に任せること", async () => {
     const { vscode } = await import("@/utilities/vscode");
-
-    // リンクを作成
-    const link = document.createElement("a");
-    link.href = "vscode-local-file:%2Fpath%2Fto%2Ffile.md#section";
-    link.textContent = "Open file with anchor";
-    container.appendChild(link);
-
+    const link = appendLink(container, "https://example.invalid/");
     renderHook(() => useLinkHandler());
 
-    // クリックイベントをシミュレート
-    act(() => {
-      link.click();
-    });
+    const event = click(link);
 
-    expect(vscode.postMessage).toHaveBeenCalledWith({
-      type: "openFile",
-      payload: {
-        filePath: "/path/to/file.md",
-        anchor: "#section",
-      },
-    });
-  });
-
-  it("通常のリンクのクリックでは何も起こらないこと", async () => {
-    const { vscode } = await import("@/utilities/vscode");
-
-    // 外部リンクを作成
-    const link = document.createElement("a");
-    link.href = "https://example.com";
-    link.textContent = "External link";
-    container.appendChild(link);
-
-    renderHook(() => useLinkHandler());
-
-    // クリックイベントをシミュレート
-    act(() => {
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      link.dispatchEvent(event);
-    });
-
+    expect(event.reachedTarget).toBe(true);
     expect(vscode.postMessage).not.toHaveBeenCalled();
+  });
+
+  describe("編集領域のリンク", () => {
+    let editor: HTMLDivElement;
+
+    beforeEach(() => {
+      editor = document.createElement("div");
+      editor.className = "ProseMirror";
+      container.appendChild(editor);
+    });
+
+    it.each(["sub/other.md", "https://example.invalid/", "#section", ""])(
+      "通常のクリックでは何も開かず、移動もしないこと: %j",
+      async (href) => {
+        const { vscode } = await import("@/utilities/vscode");
+        const heading = appendHeading(editor, "section");
+        const link = appendLink(editor, href);
+        renderHook(() => useLinkHandler());
+
+        const event = click(link);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(event.reachedTarget).toBe(false);
+        expect(heading.scrollIntoView).not.toHaveBeenCalled();
+        expect(vscode.postMessage).not.toHaveBeenCalled();
+      }
+    );
+
+    it("Ctrl+クリックでローカルファイルを開くこと", async () => {
+      const { vscode } = await import("@/utilities/vscode");
+      const link = appendLink(editor, "other.md");
+      renderHook(() => useLinkHandler());
+
+      click(link, { ctrlKey: true });
+
+      expect(vscode.postMessage).toHaveBeenCalledWith({
+        type: "openFile",
+        payload: { filePath: "other.md", anchor: undefined },
+      });
+    });
+
+    it.each(["https://example.invalid/", "http://127.0.0.1/", "mailto:a@example.invalid"])(
+      "Ctrl+クリックで外部リンクを既定の処理に任せること: %s",
+      (href) => {
+        const link = appendLink(editor, href);
+        renderHook(() => useLinkHandler());
+
+        const event = click(link, { ctrlKey: true });
+
+        expect(event.reachedTarget).toBe(true);
+      }
+    );
+
+    it("Ctrl+クリックでも、許可していないスキームは開かないこと", async () => {
+      const { vscode } = await import("@/utilities/vscode");
+      const link = appendLink(editor, "javascript:alert(1)");
+      renderHook(() => useLinkHandler());
+
+      const event = click(link, { ctrlKey: true });
+
+      expect(event.reachedTarget).toBe(false);
+      expect(vscode.postMessage).not.toHaveBeenCalled();
+    });
+
+    it("Ctrl+クリックで見出しへ移動すること（記号と重複の連番はアウトラインと同じ規則）", () => {
+      appendHeading(editor, "概要, その1");
+      const second = appendHeading(editor, "概要 その1");
+      const link = appendLink(editor, "#概要-その1-1");
+      renderHook(() => useLinkHandler());
+
+      click(link, { ctrlKey: true });
+
+      expect(second.scrollIntoView).toHaveBeenCalled();
+    });
+
+    it("修飾キー付きのmousedownは、エディタに渡さないこと", () => {
+      const link = appendLink(editor, "other.md");
+      const onEditorMouseDown = vi.fn();
+      editor.addEventListener("mousedown", onEditorMouseDown);
+      renderHook(() => useLinkHandler());
+
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, ctrlKey: true });
+      link.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(onEditorMouseDown).not.toHaveBeenCalled();
+    });
+
+    it("macOSではCmd+クリックで開き、Ctrl+クリックでは開かないこと", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh)");
+      const { vscode } = await import("@/utilities/vscode");
+      const link = appendLink(editor, "other.md");
+      renderHook(() => useLinkHandler());
+
+      click(link, { ctrlKey: true });
+      expect(vscode.postMessage).not.toHaveBeenCalled();
+
+      click(link, { metaKey: true });
+      expect(vscode.postMessage).toHaveBeenCalledTimes(1);
+      expect(document.documentElement.dataset.linkModifier).toBe("meta");
+    });
+  });
+
+  describe("開いた文書の見出しへの移動要求", () => {
+    function requestReveal(anchor: string): void {
+      window.dispatchEvent(
+        new MessageEvent("message", { data: { type: "revealAnchor", payload: { anchor } } })
+      );
+    }
+
+    it("見出しがあれば、すぐに移動すること", () => {
+      const heading = appendHeading(container, "Target");
+      renderHook(() => useLinkHandler());
+
+      act(() => requestReveal("#target"));
+
+      expect(heading.scrollIntoView).toHaveBeenCalled();
+    });
+
+    it("見出しがまだ描画されていなければ、描画されてから移動すること", async () => {
+      renderHook(() => useLinkHandler());
+      act(() => requestReveal("#late"));
+
+      const heading = appendHeading(container, "Late");
+
+      await waitFor(() => expect(heading.scrollIntoView).toHaveBeenCalledTimes(1));
+    });
   });
 
   it("アンカーリンクでIDが見つからない場合、見出しテキストで検索されること", () => {
@@ -237,7 +360,7 @@ describe("useLinkHandler", () => {
 
     // リンクを作成
     const link = document.createElement("a");
-    link.href = "vscode-local-file:%2Fpath%2Fto%2Ffile.md";
+    link.setAttribute("href", "file.md");
     link.textContent = "Open file";
     container.appendChild(link);
 

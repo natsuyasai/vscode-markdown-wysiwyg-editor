@@ -103,10 +103,10 @@ describe("MarkdownViewer: 生HTMLの無害化", () => {
       );
     });
 
-    it("HTMLで書いたvscode-local-fileリンクが保持されること", () => {
-      const container = renderMarkdown('<a href="vscode-local-file:%2Fa%2Fb.md">x</a>');
+    it("HTMLで書いた相対パスのリンクが保持されること", () => {
+      const container = renderMarkdown('<a href="sub/b.md">x</a>');
 
-      expect(container.querySelector("a")).toHaveAttribute("href", "vscode-local-file:%2Fa%2Fb.md");
+      expect(container.querySelector("a")).toHaveAttribute("href", "sub/b.md");
     });
 
     it("タスクリストのチェックボックスが保持されること", () => {

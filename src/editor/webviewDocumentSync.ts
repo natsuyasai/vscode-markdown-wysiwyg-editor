@@ -154,6 +154,10 @@ export class WebviewDocumentSync {
     if (event.contentChanges.length === 0) {
       return true;
     }
+    if (event.reason !== undefined) {
+      // 元に戻す・やり直しの結果は、反映した内容と同じになることがあってもWebViewの内容とは異なる
+      return false;
+    }
     if (this.expectedText !== undefined && event.document.getText() === this.expectedText) {
       this.expectedText = undefined;
       return true;

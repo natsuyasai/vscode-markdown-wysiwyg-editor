@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, spyOn, waitFor, within } from "storybook/test";
 import App from "@/App";
-import { openContextMenu, sendInit, toggleMode, waitForEditorReady } from "@/App.testUtils";
+import { sendInit, sendRequestExport, toggleMode, waitForEditorReady } from "@/App.testUtils";
 
 /**
  * vscode.postMessage は acquireVsCodeApi が存在しない環境（Storybookのブラウザテスト含む）では
@@ -34,11 +34,11 @@ function findExportHtmlMessage(calls: unknown[][]): ExportHtmlMessage | undefine
 }
 
 /**
- * コンテキストメニュー（エクスポート機能）に関する統合テスト。
- * コンテンツ領域の右クリックでエクスポートメニューが開閉することを検証する。
+ * エクスポート機能に関する統合テスト。
+ * エクスポートのメニューはVS Codeが表示し、選ぶと拡張機能がWebViewへ要求を送る。
  */
 const meta: Meta<typeof App> = {
-  title: "Integration/App/ContextMenu",
+  title: "Integration/App/Export",
   component: App,
   parameters: {
     layout: "fullscreen",
@@ -55,27 +55,17 @@ const meta: Meta<typeof App> = {
 export default meta;
 type Story = StoryObj<typeof App>;
 
-export const ExportMenuOpenClose: Story = {
-  name: "右クリックでエクスポートメニューを開閉",
+export const NativeContextMenu: Story = {
+  name: "右クリックをVS Codeの標準メニューに任せる",
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await waitForEditorReady(canvasElement);
+    const main = canvasElement.querySelector("main");
+    if (!main) {
+      throw new Error("main要素が見つかりません");
+    }
 
-    // コンテンツ領域で右クリックしてメニューを開く
-    await openContextMenu(canvasElement);
-
-    // useExport が提供するエクスポート項目が表示される
-    await waitFor(async () => {
-      await expect(canvas.getByText("HTMLとしてエクスポート")).toBeInTheDocument();
-    });
-    await expect(canvas.getByText("ブログ用HTMLとしてエクスポート")).toBeInTheDocument();
-    await expect(canvas.getByText("PDFとしてエクスポート")).toBeInTheDocument();
-
-    // 項目をクリックするとメニューが閉じる
-    await userEvent.click(canvas.getByText("HTMLとしてエクスポート"));
-    await waitFor(async () => {
-      await expect(canvas.queryByText("HTMLとしてエクスポート")).toBeNull();
-    });
+    // preventDefault されると、VS Codeのメニュー（切り取り・コピー・貼り付け）が表示されない
+    await expect(await fireEvent.contextMenu(main)).toBe(true);
   },
 };
 
@@ -125,12 +115,7 @@ export const ExportHtmlWithMermaidRendersPngImage: Story = {
         { timeout: 5000 }
       );
 
-      // 右クリックでエクスポートメニューを開き、「HTMLとしてエクスポート」をクリックする
-      await openContextMenu(canvasElement);
-      await waitFor(async () => {
-        await expect(canvas.getByText("HTMLとしてエクスポート")).toBeInTheDocument();
-      });
-      await userEvent.click(canvas.getByText("HTMLとしてエクスポート"));
+      sendRequestExport("exportHtml");
 
       // Mermaidブロックが実際にPNG化され、exportHtmlメッセージのpayloadに含まれることを検証する
       // （mermaid.render + canvasラスタライズは非同期のため十分な猶予を確保する）

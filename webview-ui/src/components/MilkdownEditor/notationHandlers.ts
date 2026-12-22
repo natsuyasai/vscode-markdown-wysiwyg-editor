@@ -6,16 +6,18 @@ import type {
   ListItemNotation,
   OrderedListNotation,
 } from "./annotateNotation";
+import { DEFAULT_MARKERS } from "./annotateNotation";
 
 const BULLETS = ["-", "*", "+"];
 const ORDERED_DELIMITERS = [".", ")"];
 
 /** 元の記号。指定がなければ、含まれているリストの記号に合わせる */
-function listMarker(node: Annotated<List, OrderedListNotation>, state: State): string | undefined {
+function listMarker(node: Annotated<List, OrderedListNotation>, state: State): string {
   const allowed = node.ordered ? ORDERED_DELIMITERS : BULLETS;
-  return [node.marker, state.bulletCurrent].find(
-    (marker) => typeof marker === "string" && allowed.includes(marker)
-  ) as string | undefined;
+  const marker = [node.marker, state.bulletCurrent].find(
+    (candidate) => typeof candidate === "string" && allowed.includes(candidate)
+  );
+  return marker ?? DEFAULT_MARKERS[node.ordered ? "ordered" : "bullet"];
 }
 
 function indentLines(value: string, width: number): string {
@@ -29,10 +31,10 @@ function keepListNotation(base: Handle): Handle {
     const previous = { ...options };
     const marker = listMarker(node, state);
     if (node.ordered) {
-      options.bulletOrdered = (marker ?? ".") as "." | ")";
+      options.bulletOrdered = marker as "." | ")";
       options.incrementListMarker = node.increment !== false;
     } else {
-      options.bullet = (marker ?? options.bullet) as "-" | "*" | "+";
+      options.bullet = marker as "-" | "*" | "+";
       options.bulletOther = options.bullet === "-" ? "*" : "-";
     }
     const value = base(node, parent, state, info);

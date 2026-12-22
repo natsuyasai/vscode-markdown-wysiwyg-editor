@@ -3,9 +3,10 @@ import * as path from "path";
 import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import { highlightCodeBlock } from "./codeHighlight";
+import { diagramImageTag } from "./diagramImage";
 import { stripFrontmatter } from "./frontmatter";
 import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "./headingIds";
-import { mathExtensions } from "./mathExtension";
+import { maskInlineMath, mathExtensions } from "./mathExtension";
 import { embedImagesInHtml, resolveImageDataUri } from "./imageEmbedder";
 import { generateHtmlDocument, generateScopedHtmlDocument } from "./htmlTemplate";
 
@@ -73,6 +74,7 @@ export function renderMarkdownToHtml(
   instance.use(markedFootnote({ prefixId: `${idPrefix}fn:`, description: "脚注" }));
   instance.use({
     extensions: mathExtensions,
+    hooks: { emStrongMask: maskInlineMath },
     walkTokens(token) {
       if (token.type === "heading") {
         headingIds.assign(token as HeadingToken);
@@ -92,18 +94,22 @@ export function renderMarkdownToHtml(
         const idAttribute = id ? ` id="${id}"` : "";
         return `<h${String(depth)}${idAttribute}>${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
       },
+      listitem(item: Tokens.ListItem): string {
+        const classAttribute = item.task ? ' class="task-list-item"' : "";
+        return `<li${classAttribute}>${this.parser.parse(item.tokens)}</li>\n`;
+      },
       code({ text, lang }: Tokens.Code): string | false {
         const language = extractLang(lang);
         if (language.toLowerCase() === "mermaid" && mermaidImages) {
           const dataUri = mermaidImages.get(text.trim());
           if (dataUri) {
-            return `<img src="${dataUri}" alt="mermaid diagram" style="display:block;max-width:100%;" />\n`;
+            return diagramImageTag("mermaid", dataUri);
           }
         }
         if (language.toLowerCase() === "plantuml" && plantUmlImages) {
           const dataUri = plantUmlImages.get(text.trim());
           if (dataUri) {
-            return `<img src="${dataUri}" alt="plantuml diagram" style="display:block;max-width:100%;" />\n`;
+            return diagramImageTag("plantuml", dataUri);
           }
         }
         return highlightCodeBlock(text, language) ?? false;

@@ -217,27 +217,16 @@ const x = 1;
   });
 
   describe("リンク", () => {
-    it("vscode-local-fileスキームのリンクが保持されること", () => {
-      const { container } = render(
-        <MarkdownViewer value="[Link](vscode-local-file:%2Fhome%2Fuser%2Ffile.md)" theme="light" />
-      );
+    it("相対パスのリンクは、書かれた表記のまま保持されること", () => {
+      render(<MarkdownViewer value="[Link](sub/file.md#section)" theme="light" />);
 
-      const link = container.querySelector("a");
-      expect(link).toBeInTheDocument();
-      expect(link).toHaveAttribute("href", "vscode-local-file:%2Fhome%2Fuser%2Ffile.md");
+      expect(screen.getByRole("link")).toHaveAttribute("href", "sub/file.md#section");
     });
 
-    it("vscode-local-fileスキームのアンカー付きリンクが保持されること", () => {
-      const { container } = render(
-        <MarkdownViewer
-          value="[Link](vscode-local-file:%2Fhome%2Fuser%2Ffile.md#section)"
-          theme="light"
-        />
-      );
+    it("Windowsのドライブ文字で始まるパスのリンクが保持されること", () => {
+      render(<MarkdownViewer value="[Link](C:/docs/file.md)" theme="light" />);
 
-      const link = container.querySelector("a");
-      expect(link).toBeInTheDocument();
-      expect(link).toHaveAttribute("href", "vscode-local-file:%2Fhome%2Fuser%2Ffile.md#section");
+      expect(screen.getByRole("link")).toHaveAttribute("href", "C:/docs/file.md");
     });
 
     it("通常のHTTPリンクが保持されること", () => {

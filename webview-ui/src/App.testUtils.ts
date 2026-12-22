@@ -1,6 +1,11 @@
-import type { ThemeSetting } from "@message/messageTypeToExtention";
-import type { Message, SaveImageResultMessage, ThemeKind } from "@message/messageTypeToWebview";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import type { ExportFormat, ThemeSetting } from "@message/messageTypeToExtention";
+import type {
+  Message,
+  SaveImageResultMessage,
+  ThemeKind,
+  UpdateMessage,
+} from "@message/messageTypeToWebview";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 /**
  * App統合テスト（play function）で共通利用するユーティリティ。
@@ -27,6 +32,15 @@ export function sendUpdate(markdown: string): void {
   emitExtensionMessage({ type: "update", payload: markdown });
 }
 
+/** 元に戻す・やり直しの結果の更新メッセージ */
+export function sendHistoryUpdate(
+  markdown: string,
+  reason: NonNullable<UpdateMessage["reason"]>
+): void {
+  const message: UpdateMessage = { type: "update", payload: markdown, reason };
+  emitExtensionMessage(message);
+}
+
 /** VSCodeテーマ変更メッセージ（themeSettingがautoのとき追従する） */
 export function sendUpdateTheme(theme: ThemeKind): void {
   emitExtensionMessage({ type: "updateTheme", payload: theme });
@@ -45,6 +59,11 @@ export function sendDocumentInfo(dirPath: string, baseUri: string): void {
 /** 画像保存結果メッセージ（拡張機能側での画像保存完了通知） */
 export function sendSaveImageResult(payload: SaveImageResultMessage["payload"]): void {
   emitExtensionMessage({ type: "saveImageResult", payload });
+}
+
+/** エクスポートの要求メッセージ（コマンドや右クリックメニューからの実行） */
+export function sendRequestExport(format: ExportFormat): void {
+  emitExtensionMessage({ type: "requestExport", payload: format });
 }
 
 // ===== サンプルMarkdown =====
@@ -167,15 +186,6 @@ export function getAppRootTheme(canvasElement: HTMLElement): string | null {
   return header?.parentElement?.getAttribute("data-theme") ?? null;
 }
 
-/** コンテンツ領域(main)で右クリックしてコンテキストメニューを開く */
-export async function openContextMenu(canvasElement: HTMLElement): Promise<void> {
-  const main = canvasElement.querySelector("main");
-  if (!main) {
-    throw new Error("main要素が見つかりません");
-  }
-  await fireEvent.contextMenu(main);
-}
-
 /** MilkdownEditor(編集モード)の初期化完了を待つ */
 export async function waitForEditorReady(canvasElement: HTMLElement): Promise<void> {
   await waitFor(
@@ -199,4 +209,17 @@ export function pressCmdS(): void {
   window.dispatchEvent(
     new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, cancelable: true })
   );
+}
+
+/** 段落の末尾にカーソルを置いて文字を挿入する（userEvent.keyboard は contenteditable の選択範囲を扱えない） */
+export function appendTextToParagraph(paragraph: HTMLElement, text: string): void {
+  const editable = paragraph.closest<HTMLElement>("[contenteditable]");
+  editable?.focus();
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.execCommand("insertText", false, text);
 }

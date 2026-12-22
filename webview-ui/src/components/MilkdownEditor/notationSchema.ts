@@ -1,5 +1,5 @@
 import type { Ctx, SliceType } from "@milkdown/kit/ctx";
-import { bulletListSchema, linkSchema, orderedListSchema } from "@milkdown/kit/preset/commonmark";
+import { bulletListSchema, orderedListSchema } from "@milkdown/kit/preset/commonmark";
 import { extendListItemSchemaForTask } from "@milkdown/kit/preset/gfm";
 import type { AttributeSpec, Attrs, DOMOutputSpec, TagParseRule } from "@milkdown/kit/prose/model";
 import type {
@@ -9,6 +9,7 @@ import type {
   ParserState,
   SerializerState,
 } from "@milkdown/kit/transformer";
+import { linkHrefSchema } from "./linkPlugin";
 
 /** スキーマに足す属性。HTML（コピーと貼り付けで使う）には `data-` を付けた名前で残す */
 type NotationAttrs = Record<string, AttributeSpec & { default: string | number | boolean | null }>;
@@ -147,5 +148,5 @@ export function extendSchemasWithNotation(ctx: Ctx): void {
     increment: INCREMENT,
   });
   extend(extendListItemSchemaForTask.key, extendNode, { padding: PADDING });
-  extend(linkSchema.key, extendMark, { form: FORM });
+  extend(linkHrefSchema.key, extendMark, { form: FORM });
 }

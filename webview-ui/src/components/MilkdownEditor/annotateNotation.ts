@@ -6,7 +6,12 @@ import type { Link, List, ListItem, Nodes, Root } from "mdast";
  * 書き出しで元の記法を再現するために、読み込みのときに元のテキストから読み取って構文木に付ける。
  */
 export interface ListNotation {
-  /** 項目の記号（`-` `*` `+`、番号付きリストでは `.` `)`）。nullは指定なし */
+  /**
+   * 項目の記号（`-` `*` `+`、番号付きリストでは `.` `)`）
+   *
+   * nullは、含まれているリストと同じ記号（なければ `-` と `.`）。エディタで作ったリストと区別しないように、
+   * 読み込んだ記号がこれと同じときもnullにする（外部更新のたびに違いとみなして置き換えないため）。
+   */
   marker: string | null;
   /** リスト全体の字下げの幅。リストを含む項目や引用の、中身の開始位置から数える */
   indent: number;
@@ -68,10 +73,20 @@ function annotateListItem(item: Annotated<ListItem, ListItemNotation>, source: s
   }
 }
 
+/** 直近の、含まれているリスト */
+interface EnclosingList {
+  ordered: boolean;
+  marker: string;
+}
+
+/** 記号の指定がないときに使う記号 */
+export const DEFAULT_MARKERS = { bullet: "-", ordered: "." };
+
 function annotateList(
   list: Annotated<List, OrderedListNotation>,
   source: string,
-  contentColumn: number | undefined
+  contentColumn: number | undefined,
+  enclosing: EnclosingList | undefined
 ): void {
   const [first, second] = list.children;
   const start = startOf(list);
@@ -79,7 +94,12 @@ function annotateList(
   if (start === undefined || marker === "") {
     return;
   }
-  list.marker = marker.slice(-1);
+  const ordered = list.ordered === true;
+  const inherited =
+    enclosing?.ordered === ordered
+      ? enclosing.marker
+      : DEFAULT_MARKERS[ordered ? "ordered" : "bullet"];
+  list.marker = marker.slice(-1) === inherited ? null : marker.slice(-1);
   if (list.ordered) {
     list.increment = !second || Number.parseInt(itemMarker(source, second), 10) !== list.start;
   }
@@ -120,7 +140,7 @@ function annotateLink(link: Annotated<Link, LinkNotation>, source: string): void
 
 /** 元のテキストから記法を読み取り、構文木のノードに付ける */
 export function annotateNotation(tree: Root, source: string): void {
-  const visit = (node: Nodes) => {
+  const visit = (node: Nodes, enclosing?: EnclosingList) => {
     if (node.type === "listItem") {
       annotateListItem(node, source);
     } else if (node.type === "link") {
@@ -132,9 +152,12 @@ export function annotateNotation(tree: Root, source: string): void {
     const contentColumn = contentColumnOf(node, source);
     for (const child of node.children) {
       if (child.type === "list") {
-        annotateList(child, source, contentColumn);
+        annotateList(child, source, contentColumn, enclosing);
+        const marker = itemMarker(source, child.children.at(0)).slice(-1);
+        visit(child, { ordered: child.ordered === true, marker });
+      } else {
+        visit(child, enclosing);
       }
-      visit(child);
     }
   };
   visit(tree);

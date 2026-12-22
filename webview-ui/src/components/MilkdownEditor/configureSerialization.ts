@@ -5,6 +5,7 @@ import type { Handle } from "mdast-util-to-markdown";
 import { annotateNotation } from "./annotateNotation";
 import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
 import { extendImageBlockWithAlt } from "./imageBlockAlt";
+import { linkHrefSchema } from "./linkPlugin";
 import { keepNotation } from "./notationHandlers";
 import { extendSchemasWithNotation } from "./notationSchema";
 import { remarkPandocInlineMath } from "./pandocInlineMath";
@@ -42,6 +43,8 @@ export function configureSerialization(editor: Editor): void {
     // HTMLサポート: デフォルトのhtmlスキーマを上書き
     .use(htmlSchema)
     .use(htmlBlockSchema)
+    // リンクのhrefの表記を保つ
+    .use(linkHrefSchema)
     .use(remarkPandocInlineMath)
     .use(remarkNotation)
     .config(extendSchemasWithNotation)

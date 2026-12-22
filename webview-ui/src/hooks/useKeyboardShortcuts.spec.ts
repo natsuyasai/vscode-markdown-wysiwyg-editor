@@ -340,4 +340,24 @@ describe("useKeyboardShortcuts", () => {
     expect(mockHandler2).toHaveBeenCalledWith(event);
     expect(mockHandler).not.toHaveBeenCalled();
   });
+
+  it("captureを指定すると、伝播を止めたキーが同じwindowの他のリスナーに届かないこと", () => {
+    const forwardedToVsCode = vi.fn();
+    window.addEventListener("keydown", forwardedToVsCode);
+    renderHook(() =>
+      useKeyboardShortcuts({
+        shortcuts: [{ key: "s", ctrl: true, handler: mockHandler, stopPropagation: true }],
+        element: window as unknown as HTMLElement,
+        capture: true,
+      })
+    );
+
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true })
+    );
+    window.removeEventListener("keydown", forwardedToVsCode);
+
+    expect(mockHandler).toHaveBeenCalledTimes(1);
+    expect(forwardedToVsCode).not.toHaveBeenCalled();
+  });
 });

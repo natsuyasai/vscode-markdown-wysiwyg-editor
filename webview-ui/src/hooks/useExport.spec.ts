@@ -48,14 +48,14 @@ describe("useExport", () => {
     vi.restoreAllMocks();
   });
 
-  it("handleExportHtmlがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
+  it("exportHtmlがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { result } = renderHook(() =>
       useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
     );
 
     await act(async () => {
-      await result.current.handleExportHtml();
+      await result.current("exportHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -63,14 +63,14 @@ describe("useExport", () => {
     });
   });
 
-  it("handleExportPdfがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
+  it("exportPdfがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { result } = renderHook(() =>
       useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
     );
 
     await act(async () => {
-      await result.current.handleExportPdf();
+      await result.current("exportPdf");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -78,14 +78,14 @@ describe("useExport", () => {
     });
   });
 
-  it("handleExportBlogHtmlがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
+  it("exportBlogHtmlがpostMessageを呼び出すこと（Mermaidを含まない場合はpayload無し）", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { result } = renderHook(() =>
       useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
     );
 
     await act(async () => {
-      await result.current.handleExportBlogHtml();
+      await result.current("exportBlogHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -93,92 +93,19 @@ describe("useExport", () => {
     });
   });
 
-  it("contextMenuItemsが正しいアイテムを含むこと", () => {
-    const { result } = renderHook(() =>
-      useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
-    );
-
-    expect(result.current.contextMenuItems).toHaveLength(3);
-    expect(result.current.contextMenuItems[0].label).toBe("HTMLとしてエクスポート");
-    expect(result.current.contextMenuItems[1].label).toBe("ブログ用HTMLとしてエクスポート");
-    expect(result.current.contextMenuItems[2].label).toBe("PDFとしてエクスポート");
-  });
-
-  it("contextMenuItemsのonClickがハンドラを呼び出すこと", async () => {
-    const { vscode } = await import("@/utilities/vscode");
-    const { result } = renderHook(() =>
-      useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
-    );
-
-    await act(async () => {
-      result.current.contextMenuItems[0].onClick();
-      await Promise.resolve();
-    });
-
-    expect(vscode.postMessage).toHaveBeenCalledWith({
-      type: "exportHtml",
-    });
-
-    vi.clearAllMocks();
-
-    await act(async () => {
-      result.current.contextMenuItems[1].onClick();
-      await Promise.resolve();
-    });
-
-    expect(vscode.postMessage).toHaveBeenCalledWith({
-      type: "exportBlogHtml",
-    });
-
-    vi.clearAllMocks();
-
-    await act(async () => {
-      result.current.contextMenuItems[2].onClick();
-      await Promise.resolve();
-    });
-
-    expect(vscode.postMessage).toHaveBeenCalledWith({
-      type: "exportPdf",
-    });
-  });
-
-  it("handleExportHtmlが安定した参照を持つこと", () => {
+  it("エクスポート関数が安定した参照を持つこと", () => {
     const { result, rerender } = renderHook(() =>
       useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
     );
 
-    const firstRef = result.current.handleExportHtml;
+    const firstRef = result.current;
     rerender();
-    const secondRef = result.current.handleExportHtml;
+    const secondRef = result.current;
 
     expect(firstRef).toBe(secondRef);
   });
 
-  it("handleExportPdfが安定した参照を持つこと", () => {
-    const { result, rerender } = renderHook(() =>
-      useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
-    );
-
-    const firstRef = result.current.handleExportPdf;
-    rerender();
-    const secondRef = result.current.handleExportPdf;
-
-    expect(firstRef).toBe(secondRef);
-  });
-
-  it("handleExportBlogHtmlが安定した参照を持つこと", () => {
-    const { result, rerender } = renderHook(() =>
-      useExport({ markdown: NO_MERMAID_MARKDOWN, themeSetting: "auto", theme: "light" })
-    );
-
-    const firstRef = result.current.handleExportBlogHtml;
-    rerender();
-    const secondRef = result.current.handleExportBlogHtml;
-
-    expect(firstRef).toBe(secondRef);
-  });
-
-  it("Mermaidブロックを含む場合、handleExportHtmlはmermaidImages付きでpostMessageすること", async () => {
+  it("Mermaidブロックを含む場合、exportHtmlはmermaidImages付きでpostMessageすること", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { renderMermaidToPng } = await import("@/utilities/mermaidToPng");
     vi.mocked(renderMermaidToPng).mockResolvedValue("data:image/png;base64,XXX");
@@ -188,7 +115,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportHtml();
+      await result.current("exportHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -211,7 +138,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportHtml();
+      await result.current("exportHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -232,7 +159,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportHtml();
+      await result.current("exportHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -240,7 +167,7 @@ describe("useExport", () => {
     });
   });
 
-  it("Mermaidブロックを含む場合、handleExportBlogHtmlはmermaidImages付きでpostMessageすること", async () => {
+  it("Mermaidブロックを含む場合、exportBlogHtmlはmermaidImages付きでpostMessageすること", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { renderMermaidToPng } = await import("@/utilities/mermaidToPng");
     vi.mocked(renderMermaidToPng).mockResolvedValue("data:image/png;base64,YYY");
@@ -250,7 +177,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportBlogHtml();
+      await result.current("exportBlogHtml");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -261,7 +188,7 @@ describe("useExport", () => {
     });
   });
 
-  it("Mermaidブロックを含む場合、handleExportPdfはmermaidImages付きでpostMessageすること", async () => {
+  it("Mermaidブロックを含む場合、exportPdfはmermaidImages付きでpostMessageすること", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { renderMermaidToPng } = await import("@/utilities/mermaidToPng");
     vi.mocked(renderMermaidToPng).mockResolvedValue("data:image/png;base64,PPP");
@@ -271,7 +198,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportPdf();
+      await result.current("exportPdf");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -282,7 +209,7 @@ describe("useExport", () => {
     });
   });
 
-  it("Mermaidブロックが全て失敗した場合、handleExportPdfはpayload無しでpostMessageすること", async () => {
+  it("Mermaidブロックが全て失敗した場合、exportPdfはpayload無しでpostMessageすること", async () => {
     const { vscode } = await import("@/utilities/vscode");
     const { renderMermaidToPng } = await import("@/utilities/mermaidToPng");
     vi.mocked(renderMermaidToPng).mockResolvedValue(null);
@@ -292,7 +219,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportPdf();
+      await result.current("exportPdf");
     });
 
     expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -309,7 +236,7 @@ describe("useExport", () => {
     );
 
     await act(async () => {
-      await result.current.handleExportHtml();
+      await result.current("exportHtml");
     });
 
     expect(renderMermaidToPng).toHaveBeenCalledWith("graph TD;A-->B;", "dark");
@@ -324,30 +251,29 @@ describe("useExport", () => {
       "\n"
     );
 
-    it.each([
-      ["handleExportHtml", "exportHtml"],
-      ["handleExportBlogHtml", "exportBlogHtml"],
-      ["handleExportPdf", "exportPdf"],
-    ] as const)("%sがPlantUMLの画像をplantUmlImagesとして送ること", async (handler, type) => {
-      const { vscode } = await import("@/utilities/vscode");
-      const { renderPlantUmlToPng } = await import("@/utilities/plantUmlToPng");
-      vi.mocked(renderPlantUmlToPng).mockResolvedValue("data:image/png;base64,PUML");
-      const { result } = renderHook(() =>
-        useExport({ markdown: PLANTUML_MARKDOWN, themeSetting: "auto", theme: "light" })
-      );
+    it.each(["exportHtml", "exportBlogHtml", "exportPdf"] as const)(
+      "%sがPlantUMLの画像をplantUmlImagesとして送ること",
+      async (type) => {
+        const { vscode } = await import("@/utilities/vscode");
+        const { renderPlantUmlToPng } = await import("@/utilities/plantUmlToPng");
+        vi.mocked(renderPlantUmlToPng).mockResolvedValue("data:image/png;base64,PUML");
+        const { result } = renderHook(() =>
+          useExport({ markdown: PLANTUML_MARKDOWN, themeSetting: "auto", theme: "light" })
+        );
 
-      await act(async () => {
-        await result.current[handler]();
-      });
+        await act(async () => {
+          await result.current(type);
+        });
 
-      expect(renderPlantUmlToPng).toHaveBeenCalledWith(PLANTUML_CODE);
-      expect(vscode.postMessage).toHaveBeenCalledWith({
-        type,
-        payload: {
-          plantUmlImages: [{ code: PLANTUML_CODE, dataUri: "data:image/png;base64,PUML" }],
-        },
-      });
-    });
+        expect(renderPlantUmlToPng).toHaveBeenCalledWith(PLANTUML_CODE);
+        expect(vscode.postMessage).toHaveBeenCalledWith({
+          type,
+          payload: {
+            plantUmlImages: [{ code: PLANTUML_CODE, dataUri: "data:image/png;base64,PUML" }],
+          },
+        });
+      }
+    );
 
     it("MermaidとPlantUMLが混在する場合は両方を送ること", async () => {
       const { vscode } = await import("@/utilities/vscode");
@@ -360,7 +286,7 @@ describe("useExport", () => {
       );
 
       await act(async () => {
-        await result.current.handleExportHtml();
+        await result.current("exportHtml");
       });
 
       expect(vscode.postMessage).toHaveBeenCalledWith({
@@ -381,7 +307,7 @@ describe("useExport", () => {
       );
 
       await act(async () => {
-        await result.current.handleExportHtml();
+        await result.current("exportHtml");
       });
 
       expect(vscode.postMessage).toHaveBeenCalledWith({ type: "exportHtml" });

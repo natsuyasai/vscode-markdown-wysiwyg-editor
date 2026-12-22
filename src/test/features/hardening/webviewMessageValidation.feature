@@ -20,6 +20,8 @@
       | {"type":"save","payload":"# 見出し"}                                                                                |
       | {"type":"save","payload":""}                                                                                       |
       | {"type":"reload"}                                                                                                  |
+      | {"type":"undo"}                                                                                                    |
+      | {"type":"redo"}                                                                                                    |
       | {"type":"saveImage","payload":{"requestId":"r1","imageData":"data:image/png;base64,AAAA","fileName":"a.png","mimeType":"image/png"}} |
       | {"type":"saveImage","payload":{"requestId":"r1","imageData":"AAAA","fileName":"","mimeType":"image/png"}}          |
       | {"type":"renderPlantUml","payload":{"code":"A -> B","requestId":"r2"}}                                             |
@@ -37,6 +39,7 @@
       | {"type":"exportPdf","payload":{"mermaidImages":[{"code":"graph TD;","dataUri":"data:image/png;base64,AAAA"}]}}    |
       | {"type":"exportHtml","payload":{"plantUmlImages":[{"code":"@startuml","dataUri":"data:image/png;base64,AAAA"}]}} |
       | {"type":"exportPdf","payload":{"mermaidImages":[],"plantUmlImages":[{"code":"@startuml","dataUri":"data:image/png;base64,AAAA"}]}} |
+      | {"type":"flushed","payload":{"requestId":"r1"}} |
       | {"type":"save","payload":"# 見出し","extra":1}                                                                      |
 
   シナリオアウトライン: 不正な形式のメッセージは受け付けられない
@@ -79,6 +82,8 @@
       | {"type":"exportPdf","payload":{"mermaidImages":[{"code":"graph TD;"}]}}                             |
       | {"type":"exportHtml","payload":{"plantUmlImages":"@startuml"}} |
       | {"type":"exportBlogHtml","payload":{"plantUmlImages":[{"code":"@startuml"}]}} |
+      | {"type":"flushed"} |
+      | {"type":"flushed","payload":{"requestId":1}} |
 
   シナリオ: 不正な形式のメッセージを受け取っても、例外にならず何も処理されない
     前提 強化検証用の一時ディレクトリ内の"docs/doc.md"にMarkdown文書を保存してある

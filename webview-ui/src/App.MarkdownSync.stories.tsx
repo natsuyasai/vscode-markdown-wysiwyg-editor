@@ -5,6 +5,7 @@ import {
   SAMPLE_HEADING_TEXT,
   UPDATED_HEADING_TEXT,
   UPDATED_MARKDOWN,
+  appendTextToParagraph,
   pressCmdS,
   pressCtrlS,
   selectTheme,
@@ -178,19 +179,6 @@ function findLastSaveMessage(calls: unknown[][]): SaveMessage | undefined {
     .map((call): unknown => call[0])
     .filter(isSaveMessage)
     .at(-1);
-}
-
-/** 段落の末尾にカーソルを置いて文字を挿入する（userEvent.keyboard は contenteditable の選択範囲を扱えない） */
-function appendTextToParagraph(paragraph: HTMLElement, text: string): void {
-  const editable = paragraph.closest<HTMLElement>("[contenteditable]");
-  editable?.focus();
-  const range = document.createRange();
-  range.selectNodeContents(paragraph);
-  range.collapse(false);
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-  document.execCommand("insertText", false, text);
 }
 
 export const CmdSSavesLikeCtrlS: Story = {

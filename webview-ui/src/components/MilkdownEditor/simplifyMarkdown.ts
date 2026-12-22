@@ -193,6 +193,10 @@ export class MarkdownSimplifier {
   }
 
   #removeEscapes(value: string, wrap: Wrap, budget: Budget): string {
+    if (/^[*_\-\s\\]+$/.test(value)) {
+      // 記号だけの段落は、リストの記号と合わさって水平線になりうる（`* **`）
+      return value;
+    }
     const lines = value.split("\n");
     const contexts = [
       wrap,

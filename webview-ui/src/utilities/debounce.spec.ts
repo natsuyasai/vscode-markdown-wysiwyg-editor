@@ -96,4 +96,17 @@ describe("debounce", () => {
     vi.advanceTimersByTime(300);
     expect(fn).toHaveBeenCalledWith("arg1", 42, true);
   });
+
+  it("flushで保留中の呼び出しがすぐに1回だけ実行される", () => {
+    const fn = vi.fn();
+    const debounced = debounce(fn, 300);
+
+    debounced("a");
+    debounced.flush();
+    expect(fn).toHaveBeenCalledExactlyOnceWith("a");
+
+    debounced.flush();
+    vi.advanceTimersByTime(300);
+    expect(fn).toHaveBeenCalledOnce();
+  });
 });

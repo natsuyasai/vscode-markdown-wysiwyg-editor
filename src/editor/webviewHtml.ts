@@ -9,6 +9,8 @@ export interface WebviewHtmlOptions {
   nonce: string;
   /** html 要素の lang 属性（VS Code の表示言語） */
   lang: string;
+  /** 文書のURI（右クリックメニューのコマンドが、対象のパネルを特定するために使う） */
+  documentUri: string;
 }
 
 export const WEBVIEW_TITLE = "Markdown Editor";
@@ -17,7 +19,8 @@ export const WEBVIEW_TITLE = "Markdown Editor";
  * エディタの WebView に読み込む HTML を生成する
  */
 export function buildWebviewHtml(options: WebviewHtmlOptions): string {
-  const { cspSource, stylesUri, scriptUri, nonce, lang } = options;
+  const { cspSource, stylesUri, scriptUri, nonce, lang, documentUri } = options;
+  const contextData = escapeAttribute(JSON.stringify({ documentUri }));
   return /*html*/ `
       <!DOCTYPE html>
       <html lang="${escapeAttribute(lang)}">
@@ -28,7 +31,7 @@ export function buildWebviewHtml(options: WebviewHtmlOptions): string {
           <link rel="stylesheet" type="text/css" href="${stylesUri}" />
           <title>${WEBVIEW_TITLE}</title>
         </head>
-        <body>
+        <body data-vscode-context="${contextData}">
           <div id="root"></div>
           <script type="module" nonce="${nonce}" src="${scriptUri}"></script>
         </body>

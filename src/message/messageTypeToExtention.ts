@@ -3,13 +3,19 @@ export type MessageType =
   | "update"
   | "reload"
   | "save"
+  | "undo"
+  | "redo"
   | "saveImage"
   | "renderPlantUml"
   | "saveSettings"
   | "openFile"
   | "exportHtml"
   | "exportPdf"
-  | "exportBlogHtml";
+  | "exportBlogHtml"
+  | "flushed";
+
+/** エクスポートの形式（同名のメッセージ種別で要求する） */
+export type ExportFormat = "exportHtml" | "exportBlogHtml" | "exportPdf";
 
 export interface Message {
   type: MessageType;
@@ -29,6 +35,11 @@ export interface ReloadMessage extends Message {
 export interface SaveMessage extends Message {
   type: "save";
   payload: string;
+}
+
+/** 文書を元に戻す・やり直す要求（未反映の編集は、先に update で送っておくこと） */
+export interface HistoryMessage extends Message {
+  type: "undo" | "redo";
 }
 
 export interface InitMessage extends Message {
@@ -65,7 +76,7 @@ export interface SaveSettingsMessage extends Message {
 export interface OpenFileMessage extends Message {
   type: "openFile";
   payload: {
-    filePath: string; // 開くファイルの絶対パス
+    filePath: string; // 開くファイルのパス（Markdownに書かれた表記。相対パスは文書のディレクトリが基準）
     anchor?: string; // アンカー（#section等）
   };
 }
@@ -97,4 +108,10 @@ export interface ExportPdfMessage extends Message {
 export interface ExportBlogHtmlMessage extends Message {
   type: "exportBlogHtml";
   payload?: ExportDiagramImages;
+}
+
+/** requestFlush への応答（未反映の編集は、先に update で送ってある） */
+export interface FlushedMessage extends Message {
+  type: "flushed";
+  payload: { requestId: string };
 }

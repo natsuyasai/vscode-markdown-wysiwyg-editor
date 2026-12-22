@@ -268,6 +268,9 @@ importers:
 
   webview-ui:
     dependencies:
+      '@codemirror/view':
+        specifier: ^6.43.6
+        version: 6.43.6
       '@milkdown/crepe':
         specifier: ^7.23.0
         version: 7.23.0(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6)(supports-color@11.0.0)(typescript@6.0.3)
@@ -286,12 +289,21 @@ importers:
       highlight.js:
         specifier: ^11.12.0
         version: 11.12.0
+      katex:
+        specifier: ^0.19.0
+        version: 0.19.0
+      mdast-util-math:
+        specifier: ^3.0.0
+        version: 3.0.0(supports-color@11.0.0)
       mdast-util-to-string:
         specifier: ^4.0.0
         version: 4.0.0
       mermaid:
         specifier: ^12.3.0
         version: 12.3.0
+      micromark-extension-math:
+        specifier: ^3.1.0
+        version: 3.1.0
       node-diff3:
         specifier: ^4.0.0
         version: 4.0.0
@@ -443,6 +455,9 @@ importers:
       mdast-util-to-markdown:
         specifier: ^2.1.2
         version: 2.1.2
+      micromark-util-types:
+        specifier: ^2.0.2
+        version: 2.0.2
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
