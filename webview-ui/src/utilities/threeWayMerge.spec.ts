@@ -209,6 +209,18 @@ describe("mergeUserEdits", () => {
       );
     });
 
+    it("~~~ のフェンスのコードの言語を変えると、閉じのフェンスも合わせて置き換わる", () => {
+      const original = "~~~js\nx\n~~~\n\n* q";
+      const baseline = "```js\nx\n```\n\n- q";
+      expect(edit(original, baseline, "```js", "```py")).toBe("```py\nx\n```\n\n* q");
+    });
+
+    it("~~~ のフェンスのコードの中身だけを編集しても、フェンスは変わらない", () => {
+      const original = "~~~js title\nx\n~~~\n\n* q";
+      const baseline = "```js\nx\n```\n\n- q";
+      expect(edit(original, baseline, "x", "x2")).toBe("~~~js title\nx2\n~~~\n\n* q");
+    });
+
     it("参照リンクの段落を編集しても、出力されないリンク定義は残る", () => {
       const original = "see [x][r]\n\n[r]: http://e.com\n\n* a";
       const baseline = "see [x](http://e.com)\n\n- a";

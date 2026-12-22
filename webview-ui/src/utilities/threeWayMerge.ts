@@ -200,13 +200,19 @@ function diffEdits(baselineLines: string[], currentLines: string[]): EditHunk[] 
 }
 
 /**
- * 正規化で行数が変わったブロックにかかる編集を、ブロック全体に広げる
+ * 一部の行だけを置き換えられないブロックにかかる編集を、ブロック全体に広げる
  *
- * 行の対応がないため、一部の行だけを置き換えると元の記法の行（Setext見出しの下線など）が残ってしまう。
+ * - 正規化で行数が変わったブロック: 行の対応がないため、元の記法の行（Setext見出しの下線など）が残ってしまう
+ * - 開きのフェンスを編集したコード: 元の閉じのフェンス（`~~~` など）が残ると、コードが閉じなくなってしまう
  */
 function expandToWholeBlocks(edits: EditHunk[], pairs: BlockPair[]): EditHunk[] {
   const reshaped = pairs.filter(
-    ({ baseline, original }) => baseline.end - baseline.start !== original.end - original.start
+    ({ baseline, original, isCode }) =>
+      baseline.end - baseline.start !== original.end - original.start ||
+      (isCode &&
+        edits.some(
+          (edit) => edit.baselineStart <= baseline.start && edit.baselineEnd > baseline.start
+        ))
   );
   return reshaped.reduce((current, { baseline }) => {
     const touching = current.filter(

@@ -19,6 +19,7 @@ interface LeafBlock {
 export interface BlockPair {
   baseline: { start: number; end: number };
   original: { start: number; end: number };
+  isCode: boolean;
 }
 
 function collectLeafBlocks(node: Nodes): LeafBlock[] {
@@ -66,13 +67,17 @@ function pairBlocks(original: string, baseline: string): BlockPair[] | null {
   for (const block of originalBlocks) {
     if (block.isOmittedByEditor) {
       const position = paired > 0 ? baselineBlocks[paired - 1].end : 0;
-      pairs.push({ baseline: { start: position, end: position }, original: block });
+      pairs.push({ baseline: { start: position, end: position }, original: block, isCode: false });
       continue;
     }
     if (baselineBlocks.at(paired)?.type !== block.type) {
       return null;
     }
-    pairs.push({ baseline: baselineBlocks[paired], original: block });
+    pairs.push({
+      baseline: baselineBlocks[paired],
+      original: block,
+      isCode: block.type === "code",
+    });
     paired++;
   }
   return paired === baselineBlocks.length ? pairs : null;
