@@ -27,7 +27,7 @@ function baseDir(world: ExportWorld): string {
   return exportRoot(world);
 }
 
-function exportFile(world: ExportWorld, options: { scopedCss: boolean }) {
+function exportFile(world: ExportWorld, options: { scopedCss: boolean; useShadowDom?: boolean }) {
   const outputPath = exportPath(world, "out/exported.html");
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   exportToHtml(world.markdown ?? "", baseDir(world), outputPath, {
@@ -48,6 +48,10 @@ When("ブログ用HTMLファイルとしてエクスポートする", function (
   exportFile(this, { scopedCss: true });
 });
 
+When("Shadow DOMのブログ用HTMLファイルとしてエクスポートする", function (this: ExportWorld) {
+  exportFile(this, { scopedCss: true, useShadowDom: true });
+});
+
 When("PDF用のHTMLを生成する", function (this: ExportWorld) {
   this.html = generateHtmlForPdf(this.markdown ?? "", baseDir(this), {
     theme: "light",
@@ -55,6 +59,18 @@ When("PDF用のHTMLを生成する", function (this: ExportWorld) {
     embedImages: true,
     mermaidImages: this.mermaidImages,
   });
+});
+
+When("ダークテーマでPDF用のHTMLを生成する", function (this: ExportWorld) {
+  this.html = generateHtmlForPdf(this.markdown ?? "", baseDir(this), { theme: "dark" });
+});
+
+Then("HTMLの印刷時の指定に{string}が含まれる", function (this: ExportWorld, text: string) {
+  const printStyles = (this.html ?? "").split("@media print").slice(1);
+  assert.ok(
+    printStyles.some((block) => block.includes(text)),
+    `印刷時の指定に ${text} がありません`
+  );
 });
 
 Then("HTMLのタイトルは{string}である", function (this: ExportWorld, title: string) {

@@ -26,7 +26,7 @@ const inFlightPlantUmlRequests = new Map<string, ApplyPreview[]>();
 const DIAGRAM_CONTAINER_STYLE = "padding: 16px; background: var(--crepe-color-surface);";
 
 /** エラー表示のスタイル */
-const ERROR_STYLE = "color: var(--crepe-color-error, red); padding: 8px;";
+const ERROR_STYLE = "color: var(--crepe-color-error, red); padding: 8px; white-space: pre-wrap;";
 
 /**
  * エラー表示用のHTML要素を作成する
