@@ -25,7 +25,6 @@ import { CodeBlock } from "./CodeBlock";
 import { FrontmatterTable } from "./FrontmatterTable";
 import "./MarkdownViewer.css";
 
-
 interface MarkdownViewerProps {
   value: string;
   theme: ThemeKind;

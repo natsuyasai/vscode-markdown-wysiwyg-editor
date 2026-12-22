@@ -403,7 +403,7 @@
 .milkdown .ProseMirror a:hover::after {
   content: "Ctrl+クリックで開く";
   position: absolute;
-  bottom: 100%;
+  top: 100%;
   left: 0;
   z-index: 10;
   padding: 2px 6px;

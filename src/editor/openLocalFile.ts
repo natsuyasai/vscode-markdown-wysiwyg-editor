@@ -1,5 +1,4 @@
 import * as fs from "fs";
-import * as path from "path";
 import * as vscode from "vscode";
 import { resolveExistingPath } from "../util/imagePathConverter";
 import { anchorReveal } from "./anchorReveal";
@@ -12,10 +11,7 @@ export const EDITOR_VIEW_TYPE = "markdown-wysiwyg-editor.openEditor";
  * WebView から開く要求を受けたリンクの宛先を、開いてよいファイルの絶対パスにする。
  * 相対パスは文書のディレクトリを基準にし、実在する通常のファイルだけを許可する。
  */
-async function resolveLinkedFile(
-  target: string,
-  documentDir: string
-): Promise<string | undefined> {
+async function resolveLinkedFile(target: string, documentDir: string): Promise<string | undefined> {
   // ネットワーク上の場所は開かない
   if (target === "" || /^[\\/]{2}/.test(target)) {
     return undefined;
