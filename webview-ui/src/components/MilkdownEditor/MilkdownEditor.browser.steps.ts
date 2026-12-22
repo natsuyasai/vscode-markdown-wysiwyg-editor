@@ -321,3 +321,36 @@ Then(
     expect(worldData(world).loaded[0]).toBe(expected.toString() + "\n");
   }
 );
+
+// --- 表のセル ---
+
+async function clickTableCell(nth: number, place: string): Promise<void> {
+  const cell = [...editorRoot().querySelectorAll<HTMLElement>("th, td")].at(nth - 1);
+  if (!cell) {
+    throw new Error(`${String(nth)}番目のセルがありません`);
+  }
+  const { width, height } = cell.getBoundingClientRect();
+  const places: Record<string, number> = { 左端: 4, 中央: width / 2, 右端: width - 4 };
+  await userEvent.click(cell, { position: { x: places[place], y: height / 2 } });
+}
+
+When(
+  "表の{int}番目のセルの{string}をクリックする",
+  async (_world: unknown, nth: number, place: string) => {
+    await clickTableCell(nth, place);
+    // 表の部品は、クリックの後の描画のタイミングで選択を変える。それが済むまで待つ
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+);
+
+When(
+  "表の{int}番目のセルの{string}をクリックした直後に{string}を入力する",
+  async (_world: unknown, nth: number, place: string, keys: string) => {
+    await clickTableCell(nth, place);
+    await userEvent.keyboard(keys);
+  }
+);
+
+When("表のセルで{string}を入力する", async (_world: unknown, keys: string) => {
+  await userEvent.keyboard(keys);
+});

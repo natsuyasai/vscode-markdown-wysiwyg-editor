@@ -20,6 +20,7 @@ import {
 } from "./diagramPreview";
 import "./MilkdownTheme.css";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
+import { tableCellClickPlugin } from "./tableCellClick";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
@@ -155,6 +156,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
+      crepe.editor.use(tableCellClickPlugin);
       await crepe.create();
       if (isMounted) {
         crepeRef.current = crepe;
