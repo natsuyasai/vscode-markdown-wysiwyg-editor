@@ -1,4 +1,5 @@
 import { diffIndices } from "node-diff3";
+import { alignMarkdownBlocks, type BlockPair } from "./alignMarkdownBlocks";
 
 /**
  * baseline→originalの行アライメント（正規化差分の対応関係）を表すセグメント
@@ -12,17 +13,45 @@ interface AlignmentSegment {
   originalLength: number;
 }
 
-/**
- * baseline→originalの行アライメントを構築する
- * diffIndicesの結果をそのままセグメント列（baseline行位置の昇順）として返す
- */
-function buildAlignment(baselineLines: string[], originalLines: string[]): AlignmentSegment[] {
+/** 行単位のdiffから行アライメントを構築する（ブロックで対応付けられない場合に使う） */
+function alignByLines(baselineLines: string[], originalLines: string[]): AlignmentSegment[] {
   return diffIndices(baselineLines, originalLines).map((mismatch) => ({
     baselineStart: mismatch.buffer1[0],
     baselineLength: mismatch.buffer1[1],
     originalStart: mismatch.buffer2[0],
     originalLength: mismatch.buffer2[1],
   }));
+}
+
+/**
+ * ブロックの対応から、内容行の行アライメントを構築する
+ *
+ * ブロックの間にも内容行がありうる（引用の中の空行 `>` など）ため、ブロックとその手前の間を順に対応付ける。
+ */
+function alignByBlocks(
+  pairs: BlockPair[],
+  baseline: LineIndex,
+  original: LineIndex
+): AlignmentSegment[] {
+  const boundaries = [
+    ...pairs.flatMap((pair) => [
+      { baseline: pair.baseline.start, original: pair.original.start },
+      { baseline: pair.baseline.end, original: pair.original.end },
+    ]),
+    { baseline: baseline.lineCount, original: original.lineCount },
+  ].map((boundary) => ({
+    baseline: countContentBefore(baseline, boundary.baseline),
+    original: countContentBefore(original, boundary.original),
+  }));
+  const starts = [{ baseline: 0, original: 0 }, ...boundaries];
+  return boundaries
+    .map((end, i) => ({
+      baselineStart: starts[i].baseline,
+      baselineLength: end.baseline - starts[i].baseline,
+      originalStart: starts[i].original,
+      originalLength: end.original - starts[i].original,
+    }))
+    .filter((segment) => segment.baselineLength !== segment.originalLength);
 }
 
 /**
@@ -48,6 +77,22 @@ function indexLines(lines: string[]): LineIndex {
     }
   });
   return { lineCount: lines.length, contentPositions, contentLines };
+}
+
+/** 行位置`position`より前にある内容行の数 */
+function countContentBefore(index: LineIndex, position: number): number {
+  // ブロックごとに呼ばれるため、大きな文書でも遅くならないように二分探索する
+  let low = 0;
+  let high = index.contentPositions.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (index.contentPositions[middle] < position) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
 
 /** 内容行`contentIndex`の直後から次の内容行（なければ末尾）の直前までの、空行の範囲 */
@@ -114,7 +159,7 @@ function mapBoundaryToOriginal(
   alignment: AlignmentSegment[],
   boundary: BoundaryKind
 ): number {
-  const contentBefore = baseline.contentPositions.filter((p) => p < position).length;
+  const contentBefore = countContentBefore(baseline, position);
   const baselineRun = blankRunAfter(baseline, contentBefore);
   const blanksBefore = position - baselineRun.start;
   const baselineRunLength = baselineRun.end - baselineRun.start;
@@ -135,6 +180,59 @@ function mapBoundaryToOriginal(
     return originalRun.end;
   }
   return originalRun.start + Math.min(blanksBefore, originalRun.end - originalRun.start);
+}
+
+/** baselineの行範囲`[baselineStart, baselineEnd)`を、currentの行範囲で置き換える編集 */
+interface EditHunk {
+  baselineStart: number;
+  baselineEnd: number;
+  currentStart: number;
+  currentEnd: number;
+}
+
+function diffEdits(baselineLines: string[], currentLines: string[]): EditHunk[] {
+  return diffIndices(baselineLines, currentLines).map(({ buffer1, buffer2 }) => ({
+    baselineStart: buffer1[0],
+    baselineEnd: buffer1[0] + buffer1[1],
+    currentStart: buffer2[0],
+    currentEnd: buffer2[0] + buffer2[1],
+  }));
+}
+
+/**
+ * 正規化で行数が変わったブロックにかかる編集を、ブロック全体に広げる
+ *
+ * 行の対応がないため、一部の行だけを置き換えると元の記法の行（Setext見出しの下線など）が残ってしまう。
+ */
+function expandToWholeBlocks(edits: EditHunk[], pairs: BlockPair[]): EditHunk[] {
+  const reshaped = pairs.filter(
+    ({ baseline, original }) => baseline.end - baseline.start !== original.end - original.start
+  );
+  return reshaped.reduce((current, { baseline }) => {
+    const touching = current.filter(
+      (edit) => edit.baselineStart < baseline.end && edit.baselineEnd > baseline.start
+    );
+    const first = touching.at(0);
+    const last = touching.at(-1);
+    if (!first || !last) {
+      return current;
+    }
+    const baselineStart = Math.min(first.baselineStart, baseline.start);
+    const baselineEnd = Math.max(last.baselineEnd, baseline.end);
+    // 編集の間と外側の行は1:1に対応するため、広げた行数だけcurrent側も広げる
+    const whole: EditHunk = {
+      baselineStart,
+      baselineEnd,
+      currentStart: first.currentStart - (first.baselineStart - baselineStart),
+      currentEnd: last.currentEnd + (baselineEnd - last.baselineEnd),
+    };
+    return current.flatMap((edit) => {
+      if (edit === first) {
+        return [whole];
+      }
+      return touching.includes(edit) ? [] : [edit];
+    });
+  }, edits);
 }
 
 /**
@@ -175,39 +273,39 @@ function mergeBodies(original: string, baseline: string, current: string): strin
   const baselineLines = baseline.split("\n");
   const currentLines = current.split("\n");
 
-  // ユーザーの実編集 = baseline→currentの差分ハンク（baseline行位置の昇順）
-  const editHunks = diffIndices(baselineLines, currentLines);
-  if (editHunks.length === 0) {
+  const edits = diffEdits(baselineLines, currentLines);
+  if (edits.length === 0) {
     return original;
   }
 
   // 正規化差分の対応関係 = baseline→originalの内容行のアライメント（空行は目印にしない）
   const baselineIndex = indexLines(baselineLines);
   const originalIndex = indexLines(originalLines);
-  const alignment = buildAlignment(baselineIndex.contentLines, originalIndex.contentLines);
+  const pairs = original === baseline ? null : alignMarkdownBlocks(original, baseline);
+  const alignment = pairs
+    ? alignByBlocks(pairs, baselineIndex, originalIndex)
+    : alignByLines(baselineIndex.contentLines, originalIndex.contentLines);
 
-  // 各編集ハンクをoriginal上の行範囲にマップし、currentの内容で置き換える
+  // 各編集をoriginal上の行範囲にマップし、currentの内容で置き換える
   const resultLines: string[] = [];
   let consumedOriginalLines = 0;
-  for (const hunk of editHunks) {
-    const baselineStart = hunk.buffer1[0];
-    const baselineEnd = baselineStart + hunk.buffer1[1];
+  for (const edit of expandToWholeBlocks(edits, pairs ?? [])) {
     const originalStart = mapBoundaryToOriginal(
-      baselineStart,
+      edit.baselineStart,
       baselineIndex,
       originalIndex,
       alignment,
       "start"
     );
-    // 開始と終了で境界規則が異なるため、純粋な挿入ハンクでは終了位置が開始位置を
+    // 開始と終了で境界規則が異なるため、純粋な挿入では終了位置が開始位置を
     // 下回ることがある。範囲が逆転しないよう終了位置を開始位置以上に丸める
     const originalEnd = Math.max(
       originalStart,
-      mapBoundaryToOriginal(baselineEnd, baselineIndex, originalIndex, alignment, "end")
+      mapBoundaryToOriginal(edit.baselineEnd, baselineIndex, originalIndex, alignment, "end")
     );
 
     resultLines.push(...originalLines.slice(consumedOriginalLines, originalStart));
-    resultLines.push(...hunk.buffer2Content);
+    resultLines.push(...currentLines.slice(edit.currentStart, edit.currentEnd));
     consumedOriginalLines = Math.max(consumedOriginalLines, originalEnd);
   }
   resultLines.push(...originalLines.slice(consumedOriginalLines));
