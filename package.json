@@ -41,18 +41,129 @@
     "commands": [
       {
         "command": "markdown-wysiwyg-editor.openEditor",
-        "title": "Open Markdown Editor"
+        "title": "WYSIWYGエディタで開く",
+        "category": "Markdown WYSIWYG",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "markdown-wysiwyg-editor.openTextEditor",
+        "title": "テキストエディタで開く",
+        "category": "Markdown WYSIWYG",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "markdown-wysiwyg-editor.exportHtml",
+        "title": "HTMLとしてエクスポート",
+        "category": "Markdown WYSIWYG"
+      },
+      {
+        "command": "markdown-wysiwyg-editor.exportBlogHtml",
+        "title": "ブログ用HTMLとしてエクスポート",
+        "category": "Markdown WYSIWYG"
+      },
+      {
+        "command": "markdown-wysiwyg-editor.exportPdf",
+        "title": "PDFとしてエクスポート",
+        "category": "Markdown WYSIWYG"
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "markdown-wysiwyg-editor.openEditor",
+          "when": "resourceLangId == markdown && !explorerResourceIsFolder",
+          "group": "navigation@30"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "markdown-wysiwyg-editor.openEditor",
+          "when": "resourceLangId == markdown && resource not in markdown-wysiwyg-editor.openResources",
+          "group": "2_wysiwyg@1"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.openTextEditor",
+          "when": "resource in markdown-wysiwyg-editor.openResources",
+          "group": "2_wysiwyg@1"
+        }
+      ],
       "editor/title": [
         {
           "command": "markdown-wysiwyg-editor.openEditor",
-          "when": "resourceExtname == .md && editorLangId == markdown",
+          "when": "resourceLangId == markdown && activeCustomEditorId != markdown-wysiwyg-editor.openEditor",
           "group": "navigation"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.openTextEditor",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor",
+          "group": "navigation"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportHtml",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor",
+          "group": "1_export@1"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportBlogHtml",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor",
+          "group": "1_export@2"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportPdf",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor",
+          "group": "1_export@3"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "markdown-wysiwyg-editor.exportHtml",
+          "when": "webviewId == markdown-wysiwyg-editor.openEditor",
+          "group": "6_export@1"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportBlogHtml",
+          "when": "webviewId == markdown-wysiwyg-editor.openEditor",
+          "group": "6_export@2"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportPdf",
+          "when": "webviewId == markdown-wysiwyg-editor.openEditor",
+          "group": "6_export@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "markdown-wysiwyg-editor.openTextEditor",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportHtml",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportBlogHtml",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor"
+        },
+        {
+          "command": "markdown-wysiwyg-editor.exportPdf",
+          "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor"
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "markdown-wysiwyg-editor.openEditor",
+        "key": "ctrl+k shift+v",
+        "mac": "cmd+k shift+v",
+        "when": "editorFocus && resourceLangId == markdown && activeCustomEditorId != markdown-wysiwyg-editor.openEditor"
+      },
+      {
+        "command": "markdown-wysiwyg-editor.openTextEditor",
+        "key": "ctrl+k shift+v",
+        "mac": "cmd+k shift+v",
+        "when": "activeCustomEditorId == markdown-wysiwyg-editor.openEditor"
+      }
+    ],
     "configuration": {
       "title": "Markdown WYSIWYG Editor",
       "properties": {

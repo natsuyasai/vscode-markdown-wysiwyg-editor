@@ -6,7 +6,7 @@ import { highlightCodeBlock } from "./codeHighlight";
 import { diagramImageTag } from "./diagramImage";
 import { stripFrontmatter } from "./frontmatter";
 import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "./headingIds";
-import { mathExtensions } from "./mathExtension";
+import { maskInlineMath, mathExtensions } from "./mathExtension";
 import { embedImagesInHtml, resolveImageDataUri } from "./imageEmbedder";
 import { generateHtmlDocument, generateScopedHtmlDocument } from "./htmlTemplate";
 
@@ -74,6 +74,7 @@ export function renderMarkdownToHtml(
   instance.use(markedFootnote({ prefixId: `${idPrefix}fn:`, description: "脚注" }));
   instance.use({
     extensions: mathExtensions,
+    hooks: { emStrongMask: maskInlineMath },
     walkTokens(token) {
       if (token.type === "heading") {
         headingIds.assign(token as HeadingToken);

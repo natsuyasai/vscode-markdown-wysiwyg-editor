@@ -28,6 +28,7 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
+import { linkHrefSchema } from "./linkPlugin";
 import "./MilkdownTheme.css";
 import { createRemarkStringifyOptions } from "./remarkConfig";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
@@ -220,7 +221,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
     const initializeEditor = async () => {
       // HTMLサポート: デフォルトのhtmlスキーマを上書き
-      crepe.editor.use(htmlSchema).use(htmlBlockSchema).use(docChangePlugin);
+      crepe.editor.use(htmlSchema).use(htmlBlockSchema).use(linkHrefSchema).use(docChangePlugin);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
 

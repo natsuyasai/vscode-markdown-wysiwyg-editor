@@ -72,6 +72,7 @@ const PAYLOAD_VALIDATORS: Record<MessageType, PayloadValidator> = {
   exportHtml: isExportPayload,
   exportBlogHtml: isExportPayload,
   exportPdf: isExportPayload,
+  flushed: (payload) => hasStringFields(payload, ["requestId"]),
 };
 
 function isMessageType(value: unknown): value is MessageType {

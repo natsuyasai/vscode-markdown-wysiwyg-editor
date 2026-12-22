@@ -8,7 +8,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { SVG_COLOR_REPLACEMENTS, type ThemeKind } from "../../constants/themeColors";
 import { extractHeadings } from "../../utilities/extractHeadings";
-import { LOCAL_FILE_SCHEME } from "../../utilities/imagePathConverter";
+import { isDrivePath } from "../../utilities/linkTarget";
 import { markdownViewerSanitizeSchema } from "../../utilities/markdownViewerSanitizeSchema";
 import { initializeMermaid } from "../../utilities/mermaidInitializer";
 import { parseFrontmatter } from "../../utilities/parseFrontmatter";
@@ -18,15 +18,14 @@ import {
   PlantUmlCallbackManager,
 } from "../../utilities/plantUmlCallbackManager";
 import { remarkHeadingIds } from "../../utilities/remarkHeadingIds";
+import { remarkPandocMath } from "../../utilities/remarkPandocMath";
 import { sanitizeDiagramSvg } from "../../utilities/sanitizeDiagramSvg";
 import { vscode } from "../../utilities/vscode";
 import { OutlineSidebar } from "../OutlineSidebar";
 import { CodeBlock } from "./CodeBlock";
 import { FrontmatterTable } from "./FrontmatterTable";
+import { isMathLanguage, MathFormula } from "./MathFormula";
 import "./MarkdownViewer.css";
-
-// 許可するURLスキーム（デフォルト + VSCode拡張機能用）
-const ALLOWED_SCHEMES = [`${LOCAL_FILE_SCHEME}:`, "vscode-webview:"];
 
 interface MarkdownViewerProps {
   value: string;
@@ -153,13 +152,11 @@ const PlantUmlDiagram: FC<{ code: string }> = ({ code }) => {
 
 /**
  * URLスキームの許可判定を含むカスタムurlTransform
- * デフォルトのurlTransformに加えて、vscode-local-file:とvscode-webview:スキームを許可
+ * デフォルトのurlTransformに加えて、vscode-webview:スキームと、リンクのドライブ文字で始まるパスを許可
  */
-function customUrlTransform(url: string): string {
-  for (const scheme of ALLOWED_SCHEMES) {
-    if (url.startsWith(scheme)) {
-      return url;
-    }
+function customUrlTransform(url: string, key: string): string {
+  if (url.startsWith("vscode-webview:") || (key === "href" && isDrivePath(url))) {
+    return url;
   }
   return defaultUrlTransform(url);
 }
@@ -170,6 +167,13 @@ function customUrlTransform(url: string): string {
  */
 function isAbsolutePath(src: string): boolean {
   return /^([\\/]|%5C|[A-Za-z]:[\\/])/i.test(src);
+}
+
+/** codeのclassから言語名を取り出す。"c++" や "objective-c" の記号を含め、"{1,3}" などの付加情報は除く */
+function codeLanguage(node: Element): string {
+  const classNames = node.properties.className;
+  const joined = Array.isArray(classNames) ? classNames.join(" ") : "";
+  return /language-([^\s{:,]+)/.exec(joined)?.[1] ?? "";
 }
 
 // hastノードからテキストを再帰的に抽出するヘルパー関数
@@ -251,12 +255,13 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({ value, theme, baseUri 
           return <pre {...props}>{children}</pre>;
         }
 
-        const className = Array.isArray(codeNode.properties.className)
-          ? codeNode.properties.className.join(" ")
-          : "";
-        const match = /language-(\w+)/.exec(className);
-        const language = match ? match[1] : "";
+        const language = codeLanguage(codeNode);
         const codeContent = codeNode.children.map(hastToText).join("").replace(/\n$/, "");
+
+        // 数式
+        if (isMathLanguage(language)) {
+          return <MathFormula tex={codeContent} display />;
+        }
 
         // Mermaidダイアグラム
         if (language === "mermaid") {
@@ -271,6 +276,13 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({ value, theme, baseUri 
         // 通常のコードブロック（言語セレクタ付き）
         return <CodeBlock code={codeContent} initialLanguage={language} />;
       },
+      // preの中のcodeは上で処理するため、ここに来るのはインラインのcodeだけ
+      code: ({ node, children, ...props }) => {
+        if (node && codeLanguage(node) === "math") {
+          return <MathFormula tex={node.children.map(hastToText).join("")} />;
+        }
+        return <code {...props}>{children}</code>;
+      },
       img: ({ src, alt, ...props }) => {
         const resolvedSrc = resolveImagePath(src ?? "");
         return <img src={resolvedSrc} alt={alt ?? ""} {...props} />;
@@ -283,7 +295,7 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({ value, theme, baseUri 
       <div className="markdown-viewer" data-theme={theme} ref={contentRef}>
         {frontmatter && <FrontmatterTable data={frontmatter} />}
         <Markdown
-          remarkPlugins={[remarkGfm, remarkHeadingIds]}
+          remarkPlugins={[remarkGfm, remarkPandocMath, remarkHeadingIds]}
           rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownViewerSanitizeSchema]]}
           components={components}
           urlTransform={customUrlTransform}

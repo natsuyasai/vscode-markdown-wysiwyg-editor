@@ -1,6 +1,5 @@
-import { ExportDiagramImages, ThemeSetting } from "@message/messageTypeToExtention";
-import { useCallback, useMemo, useRef } from "react";
-import { ContextMenuItem } from "../components/ContextMenu";
+import { ExportDiagramImages, ExportFormat, ThemeSetting } from "@message/messageTypeToExtention";
+import { useCallback, useRef } from "react";
 import type { ThemeKind } from "../constants/themeColors";
 import { resolveExportTheme } from "../utilities/exportTheme";
 import { extractMermaidBlocks } from "../utilities/extractMermaidBlocks";
@@ -14,15 +13,6 @@ interface UseExportParams {
   themeSetting: ThemeSetting;
   theme: ThemeKind;
 }
-
-interface UseExportResult {
-  handleExportHtml: () => Promise<void>;
-  handleExportPdf: () => Promise<void>;
-  handleExportBlogHtml: () => Promise<void>;
-  contextMenuItems: ContextMenuItem[];
-}
-
-type ExportMessageType = "exportHtml" | "exportBlogHtml" | "exportPdf";
 
 /**
  * 図のコードを順次（for...of await）画像化する。
@@ -74,9 +64,15 @@ async function collectDiagramImages(
  * エクスポート機能のカスタムフック
  *
  * 引数の`markdown`/`themeSetting`/`theme`は各レンダーで最新値をrefへ反映する。
- * ハンドラは`useCallback([])`で安定した参照を保ち、実行時にrefから最新値を読む。
+ * 返す関数は`useCallback([])`で安定した参照を保ち、実行時にrefから最新値を読む。
+ *
+ * @returns 図を画像化し、拡張機能へエクスポートを要求する関数
  */
-export function useExport({ markdown, themeSetting, theme }: UseExportParams): UseExportResult {
+export function useExport({
+  markdown,
+  themeSetting,
+  theme,
+}: UseExportParams): (format: ExportFormat) => Promise<void> {
   const markdownRef = useRef(markdown);
   markdownRef.current = markdown;
   const themeSettingRef = useRef(themeSetting);
@@ -84,7 +80,7 @@ export function useExport({ markdown, themeSetting, theme }: UseExportParams): U
   const themeRef = useRef(theme);
   themeRef.current = theme;
 
-  const exportWithDiagrams = useCallback(async (type: ExportMessageType) => {
+  return useCallback(async (type: ExportFormat) => {
     const images = await collectDiagramImages(
       markdownRef.current,
       themeSettingRef.current,
@@ -98,45 +94,4 @@ export function useExport({ markdown, themeSetting, theme }: UseExportParams): U
 
     vscode.postMessage({ type, payload: images });
   }, []);
-
-  const handleExportHtml = useCallback(
-    () => exportWithDiagrams("exportHtml"),
-    [exportWithDiagrams]
-  );
-  const handleExportPdf = useCallback(() => exportWithDiagrams("exportPdf"), [exportWithDiagrams]);
-  const handleExportBlogHtml = useCallback(
-    () => exportWithDiagrams("exportBlogHtml"),
-    [exportWithDiagrams]
-  );
-
-  const contextMenuItems: ContextMenuItem[] = useMemo(
-    () => [
-      {
-        label: "HTMLとしてエクスポート",
-        onClick: () => {
-          void handleExportHtml();
-        },
-      },
-      {
-        label: "ブログ用HTMLとしてエクスポート",
-        onClick: () => {
-          void handleExportBlogHtml();
-        },
-      },
-      {
-        label: "PDFとしてエクスポート",
-        onClick: () => {
-          void handleExportPdf();
-        },
-      },
-    ],
-    [handleExportHtml, handleExportBlogHtml, handleExportPdf]
-  );
-
-  return {
-    handleExportHtml,
-    handleExportPdf,
-    handleExportBlogHtml,
-    contextMenuItems,
-  };
 }
