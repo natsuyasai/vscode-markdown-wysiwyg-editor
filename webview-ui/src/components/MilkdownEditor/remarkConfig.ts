@@ -19,7 +19,7 @@ const hardBreakHandler: Handle = (_node, _parent, state, info) => {
 /**
  * カスタムtextハンドラ
  * Milkdownデフォルトのtextハンドラを改善し、テーブルセル内での安全性を確保する。
- * - trailing spacesの`&#20;`エンコーディングを回避（Milkdownの本来の目的）
+ * - 末尾の空白を`&#x20;`に変換しない（Milkdownの本来の目的）。空白で終わる文字もエスケープは行う
  * - テーブルセル内など改行が不正となる文脈では`state.safe()`を使用して安全に処理する
  * - ノーブレークスペースは、通常の空白と見分けられるように`&nbsp;`で出力する
  *   （利用者が書いた`&nbsp;`を、同じ行を編集しても保つため）
@@ -35,13 +35,13 @@ const serializeText: Handle = (node, _parent, state, info) => {
     return state.safe(value, { ...info, encode: [] });
   }
 
-  // テーブル外で、改行を含まずtrailing spacesのみのテキストはそのまま返す
-  // （Milkdownの&#20;エンコーディング回避のため）
-  if (/^[^*_\\\n\r]*[ \t]+$/.test(value)) {
-    return value;
+  // 末尾の空白は、行末にあると `&#x20;` に変換されるため、分けてそのまま出力する
+  const [trailing] = /[ \t]*$/.exec(value) ?? [""];
+  if (trailing === "") {
+    return state.safe(value, { ...info, encode: [] });
   }
-
-  return state.safe(value, { ...info, encode: [] });
+  const body = value.slice(0, -trailing.length);
+  return state.safe(body, { ...info, after: trailing, encode: [] }) + trailing;
 };
 
 /**

@@ -8,7 +8,7 @@ import {
 import { Crepe } from "@milkdown/crepe";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
-import { editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import { editorViewCtx, parserCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import type { Node } from "@milkdown/kit/prose/model";
@@ -19,6 +19,7 @@ import { extractHeadings } from "../../utilities/extractHeadings";
 import { splitForEditor } from "../../utilities/parseFrontmatter";
 import { registerEditorOutputCollector } from "../../utilities/pendingEditsFlusher";
 import { OutlineSidebar } from "../OutlineSidebar";
+import { configureSerialization } from "./configureSerialization";
 import {
   handlePlantUmlResult,
   renderMermaidPreview,
@@ -27,11 +28,9 @@ import {
 import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
-import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
-import { linkHrefSchema } from "./linkPlugin";
 import "./MilkdownTheme.css";
-import { createRemarkStringifyOptions } from "./remarkConfig";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
+import { tableCellClickPlugin } from "./tableCellClick";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
@@ -220,23 +219,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     let unregisterCollector: (() => void) | undefined;
 
     const initializeEditor = async () => {
-      // HTMLサポート: デフォルトのhtmlスキーマを上書き
-      crepe.editor.use(htmlSchema).use(htmlBlockSchema).use(linkHrefSchema).use(docChangePlugin);
+      configureSerialization(crepe.editor);
+      crepe.editor.use(tableCellClickPlugin).use(docChangePlugin);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
-
-      // remark-stringifyのオプションをカスタマイズ（箇条書きマーカー、改行方式など）
-      crepe.editor.config((ctx) => {
-        const customOptions = createRemarkStringifyOptions();
-        ctx.update(remarkStringifyOptionsCtx, (prev) => ({
-          ...prev,
-          ...customOptions,
-          handlers: {
-            ...prev.handlers,
-            ...customOptions.handlers,
-          },
-        }));
-      });
 
       await crepe.create();
       if (isMounted) {

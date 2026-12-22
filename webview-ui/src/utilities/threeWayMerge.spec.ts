@@ -209,6 +209,18 @@ describe("mergeUserEdits", () => {
       );
     });
 
+    it("~~~ のフェンスのコードの言語を変えると、閉じのフェンスも合わせて置き換わる", () => {
+      const original = "~~~js\nx\n~~~\n\n* q";
+      const baseline = "```js\nx\n```\n\n- q";
+      expect(edit(original, baseline, "```js", "```py")).toBe("```py\nx\n```\n\n* q");
+    });
+
+    it("~~~ のフェンスのコードの中身だけを編集しても、フェンスは変わらない", () => {
+      const original = "~~~js title\nx\n~~~\n\n* q";
+      const baseline = "```js\nx\n```\n\n- q";
+      expect(edit(original, baseline, "x", "x2")).toBe("~~~js title\nx2\n~~~\n\n* q");
+    });
+
     it("参照リンクの段落を編集しても、出力されないリンク定義は残る", () => {
       const original = "see [x][r]\n\n[r]: http://e.com\n\n* a";
       const baseline = "see [x](http://e.com)\n\n- a";
@@ -222,5 +234,15 @@ describe("mergeUserEdits", () => {
       const baseline = "p\\_a\n\n# h\\_a\n\nq\\_a\n\n- a\n- b";
       expect(edit(original, baseline, "h\\_a", "h2")).toBe("p_a\n# h2\nq_a\n* a\n* b");
     });
+  });
+
+  it("エスケープされたURLだけの段落があってもマージできる", () => {
+    // remark-gfmは文字の中のURLもリンクにするが、そのリンクには位置情報がない
+    const original = "https\\://example.com/a\\_b\n\n* a\n";
+    const baseline = "https://example.com/a_b\n\n- a\n";
+    const current = "https://example.com/a_b\n\n- a!\n";
+    expect(mergeUserEdits(original, baseline, current)).toBe(
+      "https\\://example.com/a\\_b\n\n- a!\n"
+    );
   });
 });

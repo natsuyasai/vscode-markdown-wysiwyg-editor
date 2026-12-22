@@ -740,9 +740,9 @@ export const HtmlTagsDark: Story = {
 
 // ===== onContentLoadedコールバックのストーリー =====
 
-// `*` 箇条書きのMarkdown（シリアライズ時に `-` へ正規化されるため、ラウンドトリップ結果であることを検証できる）
-const asteriskBulletMarkdown = `* item1
-* item2`;
+// Setext見出しのMarkdown（シリアライズ時に `#` の見出しへ正規化されるため、ラウンドトリップ結果であることを検証できる）
+const setextHeadingMarkdown = `item1
+=====`;
 
 // onContentLoadedの通知内容をDOMへ出力し、play functionから観測できるようにする検証用ラッパー
 function ContentLoadedWrapper({
@@ -766,7 +766,7 @@ function ContentLoadedWrapper({
         theme={theme}
         onContentLoaded={setLoadedContent}
       />
-      <button type="button" onClick={() => setValue("* item3")}>
+      <button type="button" onClick={() => setValue("item3\n=====")}>
         外部更新
       </button>
       <div data-testid="content-loaded-result" data-value-type={typeof loadedContent} hidden>
@@ -777,7 +777,7 @@ function ContentLoadedWrapper({
 }
 
 export const ContentLoadedOnInit: Story = {
-  render: () => <ContentLoadedWrapper initialValue={asteriskBulletMarkdown} theme="light" />,
+  render: () => <ContentLoadedWrapper initialValue={setextHeadingMarkdown} theme="light" />,
   name: "onContentLoaded - 初期化時に通知",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -793,16 +793,14 @@ export const ContentLoadedOnInit: Story = {
     );
 
     // シリアライズ済みMarkdown（ラウンドトリップ結果）が通知されること
-    // `*` 箇条書きはremark-stringifyの設定（bullet: "-"）により `-` へ正規化される
+    // Setext見出しは `#` の見出しへ正規化される
     const serialized = canvas.getByTestId("content-loaded-result").textContent ?? "";
-    await expect(serialized).toContain("- item1");
-    await expect(serialized).toContain("- item2");
-    await expect(serialized).not.toContain("* item1");
+    await expect(serialized).toBe("# item1\n");
   },
 };
 
 export const ContentLoadedOnExternalUpdate: Story = {
-  render: () => <ContentLoadedWrapper initialValue={asteriskBulletMarkdown} theme="light" />,
+  render: () => <ContentLoadedWrapper initialValue={setextHeadingMarkdown} theme="light" />,
   name: "onContentLoaded - 外部値変更時に通知",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -811,7 +809,7 @@ export const ContentLoadedOnExternalUpdate: Story = {
     await waitFor(
       async () => {
         const result = canvas.getByTestId("content-loaded-result");
-        await expect(result.textContent ?? "").toContain("- item1");
+        await expect(result.textContent ?? "").toContain("# item1");
       },
       { timeout: 10000 }
     );
@@ -823,8 +821,8 @@ export const ContentLoadedOnExternalUpdate: Story = {
     await waitFor(
       async () => {
         const serialized = canvas.getByTestId("content-loaded-result").textContent ?? "";
-        await expect(serialized).toContain("- item3");
-        await expect(serialized).not.toContain("- item1");
+        await expect(serialized).toContain("# item3");
+        await expect(serialized).not.toContain("# item1");
       },
       { timeout: 10000 }
     );

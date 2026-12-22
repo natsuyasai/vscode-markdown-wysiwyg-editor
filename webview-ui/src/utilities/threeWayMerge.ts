@@ -200,13 +200,19 @@ function diffEdits(baselineLines: string[], currentLines: string[]): EditHunk[] 
 }
 
 /**
- * 正規化で行数が変わったブロックにかかる編集を、ブロック全体に広げる
+ * 一部の行だけを置き換えられないブロックにかかる編集を、ブロック全体に広げる
  *
- * 行の対応がないため、一部の行だけを置き換えると元の記法の行（Setext見出しの下線など）が残ってしまう。
+ * - 正規化で行数が変わったブロック: 行の対応がないため、元の記法の行（Setext見出しの下線など）が残ってしまう
+ * - 開きのフェンスを編集したコード: 元の閉じのフェンス（`~~~` など）が残ると、コードが閉じなくなってしまう
  */
 function expandToWholeBlocks(edits: EditHunk[], pairs: BlockPair[]): EditHunk[] {
   const reshaped = pairs.filter(
-    ({ baseline, original }) => baseline.end - baseline.start !== original.end - original.start
+    ({ baseline, original, isCode }) =>
+      baseline.end - baseline.start !== original.end - original.start ||
+      (isCode &&
+        edits.some(
+          (edit) => edit.baselineStart <= baseline.start && edit.baselineEnd > baseline.start
+        ))
   );
   return reshaped.reduce((current, { baseline }) => {
     const touching = current.filter(
@@ -239,7 +245,7 @@ function expandToWholeBlocks(edits: EditHunk[], pairs: BlockPair[]): EditHunk[] 
  * baseline→currentの差分（＝ユーザーの実編集）のみをoriginalに適用する3-wayマージを行う
  *
  * WYSIWYGエディタはMarkdown全文を再シリアライズするため、baseline/currentでは
- * 未編集行まで正規化されている（`*`箇条書き→`-`、`_強調_`→`*強調*` 等）。
+ * 未編集行まで正規化されている（表の列幅、Setext見出し→`#`、`~~~`→バッククォートのフェンス等）。
  * 本関数は行単位で以下のようにマージする:
  * - baseline→currentで変わった箇所（ユーザー編集）はcurrentの内容を採用する
  * - それ以外の行は正規化前のoriginalの行をそのまま保全する

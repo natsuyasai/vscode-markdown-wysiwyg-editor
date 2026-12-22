@@ -126,6 +126,15 @@ describe("createRemarkStringifyOptions", () => {
       expect(result).not.toContain("&#x20;");
     });
 
+    it.each([
+      ["`a` ", "\\`a\\` \n"],
+      ["[a](b) ", "\\[a]\\(b) \n"],
+      ["a*b* ", "a\\*b\\* \n"],
+    ])("空白で終わるテキストの記号もエスケープする: %s", (value, expected) => {
+      const result = convert({ type: "paragraph", children: [{ type: "text", value }] });
+      expect(result).toBe(expected);
+    });
+
     it("テーブルセル内のパイプ文字がエスケープされる", () => {
       const table = tableWithCells(
         ["Header", "Value"],

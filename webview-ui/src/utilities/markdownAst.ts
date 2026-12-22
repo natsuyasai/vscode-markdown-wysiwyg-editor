@@ -33,15 +33,23 @@ export interface SourceRange {
 }
 
 export function sourceRange(node: Nodes): SourceRange {
-  if (node.type === "paragraph" && node.children.length > 0) {
-    // タスク項目の段落は範囲に `[ ] ` を含むため、中身の範囲で求める
-    const first = sourceRange(node.children[0]);
-    const last = sourceRange(node.children[node.children.length - 1]);
-    return { ...last, start: first.start, startLine: first.startLine };
-  }
-  const { position } = node;
-  if (position?.start.offset === undefined || position.end.offset === undefined) {
+  const own = ownRange(node);
+  if (own === undefined) {
     throw new Error(`${node.type} の位置情報がありません`);
+  }
+  if (node.type !== "paragraph") {
+    return own;
+  }
+  // タスク項目の段落は範囲に `[ ] ` を含むため、中身の範囲で求める。
+  // 文字の中のURLから作られたリンクには位置がないため、段落の範囲を使う
+  const first = node.children.at(0);
+  const start = (first && ownRange(first)) ?? own;
+  return { ...own, start: start.start, startLine: start.startLine };
+}
+
+function ownRange({ position }: Nodes): SourceRange | undefined {
+  if (position?.start.offset === undefined || position.end.offset === undefined) {
+    return undefined;
   }
   return {
     start: position.start.offset,
