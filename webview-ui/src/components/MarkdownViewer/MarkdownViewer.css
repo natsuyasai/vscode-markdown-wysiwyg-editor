@@ -248,7 +248,8 @@
   margin-bottom: 16px;
 }
 
-.markdown-viewer pre code {
+/* テーマごとのインラインコードの背景色より優先させるため、data-themeを含めて指定する */
+.markdown-viewer[data-theme] pre code {
   padding: 0;
   margin: 0;
   font-size: 100%;

@@ -515,6 +515,25 @@ export const LanguageSelectorDoesNotCoverCode: Story = {
   },
 };
 
+const playCodeBackground: Story["play"] = async ({ canvasElement }) => {
+  const code = canvasElement.querySelector("pre code") as HTMLElement;
+
+  // インラインコードの背景色はコードブロックに付けず、preの背景だけにする
+  await expect(getComputedStyle(code).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+};
+
+export const CodeBlockBackgroundLight: Story = {
+  args: { value: "```bash\ndocker run\n```\n", theme: "light" },
+  name: "コードブロックの文字の背後に別の背景色を付けない（ライト）",
+  play: playCodeBackground,
+};
+
+export const CodeBlockBackgroundDark: Story = {
+  args: { value: "```bash\ndocker run\n```\n", theme: "dark" },
+  name: "コードブロックの文字の背後に別の背景色を付けない（ダーク）",
+  play: playCodeBackground,
+};
+
 export const LongContentDoesNotOverflow: Story = {
   args: {
     value: [

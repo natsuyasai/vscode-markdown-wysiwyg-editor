@@ -33,11 +33,8 @@ export const CodeBlock: FC<CodeBlockProps> = ({ code, initialLanguage }) => {
 
   // フェンス言語がhighlight.js未登録（独自言語など）でも選択肢として保持する
   const languageOptions = useMemo(() => {
-    const options = [PLAINTEXT, ...REGISTERED_LANGUAGES];
-    if (!options.includes(normalizedInitial)) {
-      options.push(normalizedInitial);
-    }
-    return options;
+    // plaintextはhighlight.jsにも登録されているため、Setで重複を除き先頭に置く
+    return [...new Set([PLAINTEXT, ...REGISTERED_LANGUAGES, normalizedInitial])];
   }, [normalizedInitial]);
 
   const highlightedHtml = useMemo(() => {
