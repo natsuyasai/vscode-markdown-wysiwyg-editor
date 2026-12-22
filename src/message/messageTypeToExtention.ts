@@ -3,6 +3,8 @@ export type MessageType =
   | "update"
   | "reload"
   | "save"
+  | "undo"
+  | "redo"
   | "saveImage"
   | "renderPlantUml"
   | "saveSettings"
@@ -33,6 +35,11 @@ export interface ReloadMessage extends Message {
 export interface SaveMessage extends Message {
   type: "save";
   payload: string;
+}
+
+/** 文書を元に戻す・やり直す要求（未反映の編集は、先に update で送っておくこと） */
+export interface HistoryMessage extends Message {
+  type: "undo" | "redo";
 }
 
 export interface InitMessage extends Message {

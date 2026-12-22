@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { removeBlobImageReferences } from "../utilities/imagePathConverter";
+import { isImeComposing } from "../utilities/imeComposition";
 import { cleanupMarkdown } from "../utilities/markdownCleanup";
 import { mergeExternalChange } from "../utilities/mergeExternalChange";
-import { registerPendingEditsFlusher } from "../utilities/pendingEditsFlusher";
+import { collectEditorOutput, registerPendingEditsFlusher } from "../utilities/pendingEditsFlusher";
 import { mergeUserEdits } from "../utilities/threeWayMerge";
 import { vscode } from "../utilities/vscode";
 
 /** 編集が止まってから拡張機能へ反映するまでの待ち時間（ms） */
 export const UPDATE_DEBOUNCE_MS = 500;
+
+/** エディタの出力から、文書の内容ではないもの（空段落の目印、アップロード中の画像の一時的なURL）を取り除く */
+function removeEditorArtifacts(markdown: string): string {
+  return cleanupMarkdown(removeBlobImageReferences(markdown));
+}
 
 interface UseMarkdownSyncResult {
   markdown: string;
@@ -65,12 +71,14 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     }
     if (awaitingExternalLoadRef.current) {
       // 外部から与えた内容をエディタが読み込む前は、baselineが古く、編集も起こりえない
-      return removeBlobImageReferences(original);
+      return original;
     }
-    // baselineとcurrentに同一のクリーンアップを適用し、未編集領域の差分をゼロにする
-    const baselineClean = cleanupMarkdown(baseline, "\n");
-    const currentClean = cleanupMarkdown(markdownRef.current, "\n");
-    return removeBlobImageReferences(mergeUserEdits(original, baselineClean, currentClean));
+    // エディタの出力だけから取り除く。両方に同じ処理をして、未編集領域の差分をゼロにする
+    return mergeUserEdits(
+      original,
+      removeEditorArtifacts(baseline),
+      removeEditorArtifacts(markdownRef.current)
+    );
   }, []);
 
   const cancelScheduledUpdate = useCallback(() => {
@@ -82,6 +90,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
   /** 拡張機能の TextDocument と異なる編集があれば update を送る */
   const sendPendingUpdate = useCallback(() => {
+    collectEditorOutput();
     cancelScheduledUpdate();
     const composed = composeText();
     if (composed === null || composed === documentTextRef.current) {
@@ -94,10 +103,16 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
   const scheduleUpdate = useCallback(() => {
     cancelScheduledUpdate();
-    updateTimerRef.current = setTimeout(() => {
+    const sendUnlessComposing = () => {
+      if (isImeComposing()) {
+        // 変換途中の文字を文書（元に戻す操作の履歴）に残さない
+        updateTimerRef.current = setTimeout(sendUnlessComposing, UPDATE_DEBOUNCE_MS);
+        return;
+      }
       updateTimerRef.current = null;
       sendPendingUpdate();
-    }, UPDATE_DEBOUNCE_MS);
+    };
+    updateTimerRef.current = setTimeout(sendUnlessComposing, UPDATE_DEBOUNCE_MS);
   }, [cancelScheduledUpdate, sendPendingUpdate]);
 
   const setMarkdown = useCallback<React.Dispatch<React.SetStateAction<string>>>(
@@ -137,6 +152,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
         return;
       }
 
+      collectEditorOutput();
       cancelScheduledUpdate();
       const ours = composeText();
       const documentText = documentTextRef.current;
@@ -186,14 +202,12 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   );
 
   const handleApply = useCallback(() => {
+    collectEditorOutput();
     cancelScheduledUpdate();
     const composed = composeText();
     if (composed === null) {
-      // エディタ未読み込み: 編集内容の組み立てができないため、現在の出力をそのまま送る
-      vscode.postMessage({
-        type: "save",
-        payload: cleanupMarkdown(removeBlobImageReferences(markdownRef.current), "\n"),
-      });
+      // エディタ未読み込み: 編集内容の組み立てができないため、現在の内容をそのまま送る
+      vscode.postMessage({ type: "save", payload: markdownRef.current });
       return;
     }
     documentTextRef.current = composed;

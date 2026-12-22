@@ -15,7 +15,7 @@ function data(world: QuickPickleWorldInterface): ExtensionMessagesData {
   return world.data as ExtensionMessagesData;
 }
 
-function receive(message: { type: string; payload: string }) {
+function receive(message: { type: string; payload: string; reason?: string }) {
   act(() => {
     window.dispatchEvent(new MessageEvent("message", { data: message }));
   });
@@ -71,6 +71,21 @@ When(
     receive({ type: "init", payload: text });
   }
 );
+
+When(
+  "拡張機能から元に戻した内容{string}の更新メッセージが届く",
+  (_world: QuickPickleWorldInterface, text: string) => {
+    receive({ type: "update", payload: text, reason: "undo" });
+  }
+);
+
+Given("IMEの変換を始める", () => {
+  document.body.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+});
+
+When("IMEの変換を確定する", () => {
+  document.body.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+});
 
 When("{int}ミリ秒が過ぎる", (_world: QuickPickleWorldInterface, ms: number) => {
   act(() => {

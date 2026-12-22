@@ -59,6 +59,8 @@ const acceptAnyPayload: PayloadValidator = () => true;
 const PAYLOAD_VALIDATORS: Record<MessageType, PayloadValidator> = {
   init: acceptAnyPayload,
   reload: acceptAnyPayload,
+  undo: acceptAnyPayload,
+  redo: acceptAnyPayload,
   update: isString,
   save: isString,
   saveImage: (payload) =>

@@ -7,7 +7,9 @@ import {
   UpdateSettingsMessage,
 } from "@message/messageTypeToWebview";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { debounce } from "../utilities/debounce";
+import { flushSync } from "react-dom";
+import { debounce, type DebouncedFunction } from "../utilities/debounce";
+import { isImeComposing } from "../utilities/imeComposition";
 import { vscode } from "../utilities/vscode";
 import { useEventListener } from "./useEventListener";
 
@@ -39,13 +41,20 @@ export function useExtensionMessages({
   // 最新の取り込み処理を参照しつつ、デバウンスは1つだけ作る（メッセージごとに作ると、まとめ処理にならない）
   const updateMarkdownFromExtensionRef = useRef(updateMarkdownFromExtension);
   updateMarkdownFromExtensionRef.current = updateMarkdownFromExtension;
-  const applyExtensionUpdate = useMemo(
-    () =>
-      debounce((text: string) => {
+  const applyExtensionUpdate = useMemo(() => {
+    const apply: DebouncedFunction<(text: string) => void> = debounce((text: string) => {
+      if (isImeComposing()) {
+        // 変換が確定するまで待つ
+        apply(text);
+        return;
+      }
+      // 取り込みからエディタへの反映までの間に入力された文字が失われないよう、同期的に反映する
+      flushSync(() => {
         updateMarkdownFromExtensionRef.current(text);
-      }, EXTENSION_UPDATE_DEBOUNCE_MS),
-    []
-  );
+      });
+    }, EXTENSION_UPDATE_DEBOUNCE_MS);
+    return apply;
+  }, []);
   useEffect(() => () => applyExtensionUpdate.cancel(), [applyExtensionUpdate]);
 
   const handleMessagesFromExtension = useCallback(
@@ -53,7 +62,14 @@ export function useExtensionMessages({
       const message = event.data satisfies Message;
       switch (message.type) {
         case "update":
-          applyExtensionUpdate((message as UpdateMessage).payload);
+          {
+            const { payload, reason } = message as UpdateMessage;
+            applyExtensionUpdate(payload);
+            if (reason !== undefined) {
+              // 元に戻す・やり直しの結果は、続けて入力する前に表示されるよう待たずに取り込む
+              applyExtensionUpdate.flush();
+            }
+          }
           break;
         case "updateTheme":
           {

@@ -2,7 +2,7 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { UPDATE_DEBOUNCE_MS, useMarkdownSync } from "@/hooks/useMarkdownSync";
-import { flushPendingEdits } from "@/utilities/pendingEditsFlusher";
+import { flushPendingEdits, registerEditorOutputCollector } from "@/utilities/pendingEditsFlusher";
 import { vscode } from "@/utilities/vscode";
 
 // vscodeモジュールをモック
@@ -81,12 +81,12 @@ describe("useMarkdownSync", () => {
   });
 
   describe("明示保存（handleApply）", () => {
-    // エディタ未読み込み時は組み立てができないため、現在の出力をクリーンアップして送る
+    // エディタ未読み込み時は組み立てができないため、現在の内容をそのまま送る
     it.each([
       ["# Test", "# Test"],
-      ["Line1<br>Line2", "Line1\nLine2"],
-      ["Hello&nbsp;World", "Hello World"],
-      ["Hello World", "Hello World"],
+      ["Line1<br>Line2", "Line1<br>Line2"],
+      ["Hello&nbsp;World", "Hello&nbsp;World"],
+      ["Hello\u00A0World", "Hello\u00A0World"],
     ])("baseline未設定時、%j は %j として save で送られること", (input, expected) => {
       const { result } = renderHook(() => useMarkdownSync());
       act(() => {
@@ -366,5 +366,63 @@ describe("useMarkdownSync", () => {
 
       expect(sentMessages("save")).toEqual([{ type: "save", payload: "* b\n" }]);
     });
+  });
+
+  describe("エディタがまだ通知していない編集", () => {
+    /** 文書を開き、エディタが next をまだ通知していない状態にする */
+    function openWithUnnotifiedEdit(next: string): Hook {
+      const hook = renderHook(() => useMarkdownSync());
+      openDocument(hook, "a\n\nb\n", "a\n\nb\n");
+      const unregister = registerEditorOutputCollector(() => {
+        unregister();
+        hook.result.current.setMarkdown(next);
+      });
+      return hook;
+    }
+
+    it("保存すると、直前に入力した内容も保存されること", () => {
+      const hook = openWithUnnotifiedEdit("a1\n\nb\n");
+      act(() => {
+        hook.result.current.handleApply();
+        vi.advanceTimersByTime(UPDATE_DEBOUNCE_MS);
+      });
+      expect(sentMessages("save")).toEqual([{ type: "save", payload: "a1\n\nb\n" }]);
+      expect(sentMessages("update")).toEqual([]);
+    });
+
+    it("確定させると、直前に入力した内容も1回だけ反映されること", () => {
+      openWithUnnotifiedEdit("a1\n\nb\n");
+      act(() => {
+        flushPendingEdits();
+        vi.advanceTimersByTime(UPDATE_DEBOUNCE_MS);
+      });
+      expect(sentMessages("update")).toEqual([{ type: "update", payload: "a1\n\nb\n" }]);
+    });
+
+    it("外部で別の箇所が変わっても、直前に入力した内容が失われないこと", () => {
+      const hook = openWithUnnotifiedEdit("a1\n\nb\n");
+      act(() => {
+        hook.result.current.updateMarkdownFromExtension("a\n\nb2\n");
+      });
+      expect(hook.result.current.markdown).toBe("a1\n\nb2\n");
+    });
+  });
+
+  it("IMEの変換中は反映を待ち、確定してから反映すること", () => {
+    const hook = renderHook(() => useMarkdownSync());
+    openDocument(hook, "a\n", "a\n");
+    document.body.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    act(() => {
+      hook.result.current.setMarkdown("aに\n");
+      vi.advanceTimersByTime(UPDATE_DEBOUNCE_MS * 3);
+    });
+    expect(sentMessages("update")).toEqual([]);
+
+    document.body.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    act(() => {
+      hook.result.current.setMarkdown("a日本\n");
+      vi.advanceTimersByTime(UPDATE_DEBOUNCE_MS * 2);
+    });
+    expect(sentMessages("update")).toEqual([{ type: "update", payload: "a日本\n" }]);
   });
 });
