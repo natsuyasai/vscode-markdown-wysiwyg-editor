@@ -1,10 +1,11 @@
 import { escapeHtml } from "./escapeHtml";
 import { getExtensionStyles } from "./extensionStyles";
+import { getThemeVariables, type ExportTheme } from "./themeColors";
 
 export function generateHtmlDocument(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getStyles(theme);
@@ -31,7 +32,7 @@ ${content}
 export function generateScopedHtmlDocument(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   useShadowDom: boolean,
   customCss?: string
 ): string {
@@ -44,7 +45,7 @@ export function generateScopedHtmlDocument(
 function generateCssScopedHtml(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getScopedStyles(theme);
@@ -116,7 +117,7 @@ const SHADOW_DOM_SCRIPT = `    (() => {
 function generateShadowDomHtml(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getShadowDomStyles(theme);
@@ -146,54 +147,8 @@ ${SHADOW_DOM_SCRIPT}
 </html>`;
 }
 
-interface ThemeColors {
-  background: string;
-  foreground: string;
-  mutedForeground: string;
-  border: string;
-  codeBackground: string;
-  blockquoteBackground: string;
-  blockquoteBorder: string;
-  linkColor: string;
-  headingColor: string;
-  tableHeaderBackground: string;
-  tableRowEvenBackground: string;
-}
-
-function getThemeColors(theme: "light" | "dark"): ThemeColors {
-  return theme === "dark"
-    ? {
-        background: "#1e1e1e",
-        foreground: "#d4d4d4",
-        mutedForeground: "#808080",
-        border: "#3c3c3c",
-        codeBackground: "#2d2d2d",
-        blockquoteBackground: "#252526",
-        blockquoteBorder: "#007acc",
-        linkColor: "#3794ff",
-        headingColor: "#ffffff",
-        tableHeaderBackground: "#2d2d2d",
-        tableRowEvenBackground: "#252526",
-      }
-    : {
-        background: "#ffffff",
-        foreground: "#24292e",
-        mutedForeground: "#6a737d",
-        border: "#e1e4e8",
-        codeBackground: "#f6f8fa",
-        blockquoteBackground: "#f6f8fa",
-        blockquoteBorder: "#0366d6",
-        linkColor: "#0366d6",
-        headingColor: "#24292e",
-        tableHeaderBackground: "#f6f8fa",
-        tableRowEvenBackground: "#f6f8fa",
-      };
-}
-
-function getStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
-
-  return `
+function getStyles(theme: ExportTheme): string {
+  return `${getThemeVariables(theme, "body")}
     * {
       box-sizing: border-box;
     }
@@ -201,8 +156,8 @@ function getStyles(theme: "light" | "dark"): string {
     body {
       margin: 0;
       padding: 0;
-      background-color: ${colors.background};
-      color: ${colors.foreground};
+      background-color: var(--mwe-background);
+      color: var(--mwe-foreground);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
       font-size: 16px;
       line-height: 1.6;
@@ -226,25 +181,25 @@ function getStyles(theme: "light" | "dark"): string {
       margin-bottom: 16px;
       font-weight: 600;
       line-height: 1.25;
-      color: ${colors.headingColor};
+      color: var(--mwe-heading);
     }
 
     h1 {
       font-size: 2em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h2 {
       font-size: 1.5em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h3 { font-size: 1.25em; }
     h4 { font-size: 1em; }
     h5 { font-size: 0.875em; }
-    h6 { font-size: 0.85em; color: ${colors.mutedForeground}; }
+    h6 { font-size: 0.85em; color: var(--mwe-muted-foreground); }
 
     /* Paragraphs */
     p {
@@ -254,7 +209,7 @@ function getStyles(theme: "light" | "dark"): string {
 
     /* Links */
     a {
-      color: ${colors.linkColor};
+      color: var(--mwe-link);
       text-decoration: none;
     }
 
@@ -297,9 +252,9 @@ function getStyles(theme: "light" | "dark"): string {
     blockquote {
       margin: 0 0 16px 0;
       padding: 0 1em;
-      color: ${colors.mutedForeground};
-      border-left: 0.25em solid ${colors.blockquoteBorder};
-      background-color: ${colors.blockquoteBackground};
+      color: var(--mwe-muted-foreground);
+      border-left: 0.25em solid var(--mwe-blockquote-border);
+      background-color: var(--mwe-blockquote-background);
     }
 
     blockquote > :first-child {
@@ -315,7 +270,7 @@ function getStyles(theme: "light" | "dark"): string {
       padding: 0.2em 0.4em;
       margin: 0;
       font-size: 85%;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
     }
@@ -327,7 +282,7 @@ function getStyles(theme: "light" | "dark"): string {
       overflow: auto;
       font-size: 85%;
       line-height: 1.45;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
     }
 
@@ -352,16 +307,16 @@ function getStyles(theme: "light" | "dark"): string {
 
     th, td {
       padding: 6px 13px;
-      border: 1px solid ${colors.border};
+      border: 1px solid var(--mwe-border);
     }
 
     th {
       font-weight: 600;
-      background-color: ${colors.tableHeaderBackground};
+      background-color: var(--mwe-table-header-background);
     }
 
     tr:nth-child(even) {
-      background-color: ${colors.tableRowEvenBackground};
+      background-color: var(--mwe-table-row-even-background);
     }
 
     /* Horizontal rules */
@@ -369,7 +324,7 @@ function getStyles(theme: "light" | "dark"): string {
       height: 0.25em;
       padding: 0;
       margin: 24px 0;
-      background-color: ${colors.border};
+      background-color: var(--mwe-border);
       border: 0;
     }
 
@@ -409,29 +364,15 @@ function getStyles(theme: "light" | "dark"): string {
 
     /* Print styles */
     @media print {
-      body {
-        background-color: white;
-        color: black;
-      }
-
       .markdown-body {
         max-width: none;
         padding: 20px;
-      }
-
-      pre, code {
-        background-color: #f6f8fa;
-      }
-
-      a {
-        color: #0366d6;
       }
     }
 ${getExtensionStyles(theme)}`;
 }
 
-function getElementStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
+function getElementStyles(theme: ExportTheme): string {
   return `
     .markdown-body {
       max-width: 980px;
@@ -451,25 +392,25 @@ function getElementStyles(theme: "light" | "dark"): string {
       margin-bottom: 16px;
       font-weight: 600;
       line-height: 1.25;
-      color: ${colors.headingColor};
+      color: var(--mwe-heading);
     }
 
     h1 {
       font-size: 2em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h2 {
       font-size: 1.5em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h3 { font-size: 1.25em; }
     h4 { font-size: 1em; }
     h5 { font-size: 0.875em; }
-    h6 { font-size: 0.85em; color: ${colors.mutedForeground}; }
+    h6 { font-size: 0.85em; color: var(--mwe-muted-foreground); }
 
     /* Paragraphs */
     p {
@@ -479,7 +420,7 @@ function getElementStyles(theme: "light" | "dark"): string {
 
     /* Links */
     a {
-      color: ${colors.linkColor};
+      color: var(--mwe-link);
       text-decoration: none;
     }
 
@@ -522,9 +463,9 @@ function getElementStyles(theme: "light" | "dark"): string {
     blockquote {
       margin: 0 0 16px 0;
       padding: 0 1em;
-      color: ${colors.mutedForeground};
-      border-left: 0.25em solid ${colors.blockquoteBorder};
-      background-color: ${colors.blockquoteBackground};
+      color: var(--mwe-muted-foreground);
+      border-left: 0.25em solid var(--mwe-blockquote-border);
+      background-color: var(--mwe-blockquote-background);
     }
 
     blockquote > :first-child {
@@ -540,7 +481,7 @@ function getElementStyles(theme: "light" | "dark"): string {
       padding: 0.2em 0.4em;
       margin: 0;
       font-size: 85%;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
     }
@@ -552,7 +493,7 @@ function getElementStyles(theme: "light" | "dark"): string {
       overflow: auto;
       font-size: 85%;
       line-height: 1.45;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
     }
 
@@ -577,16 +518,16 @@ function getElementStyles(theme: "light" | "dark"): string {
 
     th, td {
       padding: 6px 13px;
-      border: 1px solid ${colors.border};
+      border: 1px solid var(--mwe-border);
     }
 
     th {
       font-weight: 600;
-      background-color: ${colors.tableHeaderBackground};
+      background-color: var(--mwe-table-header-background);
     }
 
     tr:nth-child(even) {
-      background-color: ${colors.tableRowEvenBackground};
+      background-color: var(--mwe-table-row-even-background);
     }
 
     /* Horizontal rules */
@@ -594,7 +535,7 @@ function getElementStyles(theme: "light" | "dark"): string {
       height: 0.25em;
       padding: 0;
       margin: 24px 0;
-      background-color: ${colors.border};
+      background-color: var(--mwe-border);
       border: 0;
     }
 
@@ -638,32 +579,23 @@ function getElementStyles(theme: "light" | "dark"): string {
         max-width: none;
         padding: 20px;
       }
-
-      pre, code {
-        background-color: #f6f8fa;
-      }
-
-      a {
-        color: #0366d6;
-      }
     }
 ${getExtensionStyles(theme)}`;
 }
 
-function getScopedStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
+function getScopedStyles(theme: ExportTheme): string {
   const elementStyles = getElementStyles(theme);
 
   // .mwe-content 配下にすべてのセレクタをスコープ化
   const scopedElementStyles = scopeSelectors(elementStyles, ".mwe-content");
 
-  return `
+  return `${getThemeVariables(theme, ".mwe-content")}
     .mwe-content {
       all: initial;
       box-sizing: border-box;
       display: block;
-      background-color: ${colors.background};
-      color: ${colors.foreground};
+      background-color: var(--mwe-background);
+      color: var(--mwe-foreground);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
       font-size: 16px;
       line-height: 1.6;
@@ -675,17 +607,16 @@ function getScopedStyles(theme: "light" | "dark"): string {
 ${scopedElementStyles}`;
 }
 
-function getShadowDomStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
+function getShadowDomStyles(theme: ExportTheme): string {
   const elementStyles = getElementStyles(theme);
 
-  return `
+  return `${getThemeVariables(theme, ":host")}
       :host {
         all: initial;
         display: block;
         box-sizing: border-box;
-        background-color: ${colors.background};
-        color: ${colors.foreground};
+        background-color: var(--mwe-background);
+        color: var(--mwe-foreground);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
         font-size: 16px;
         line-height: 1.6;

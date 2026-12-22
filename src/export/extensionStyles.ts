@@ -1,60 +1,39 @@
+import { THEME_PALETTES, type ExportTheme } from "./themeColors";
+
 /**
- * コードの色分け・数式・脚注のスタイル。
+ * コードの色分け・数式・脚注・図のスタイル。
  * CSSのスコープ化の対象にするため、セレクタに "/" を含めないこと。
  */
 
-interface HighlightColors {
-  text: string;
-  keyword: string;
-  string: string;
-  comment: string;
-  number: string;
-  title: string;
-  builtIn: string;
-  tag: string;
-}
-
-const HIGHLIGHT_COLORS: Record<"light" | "dark", HighlightColors> = {
-  light: {
-    text: "#24292e",
-    keyword: "#d73a49",
-    string: "#032f62",
-    comment: "#6a737d",
-    number: "#005cc5",
-    title: "#6f42c1",
-    builtIn: "#e36209",
-    tag: "#22863a",
-  },
-  dark: {
-    text: "#d4d4d4",
-    keyword: "#569cd6",
-    string: "#ce9178",
-    comment: "#6a9955",
-    number: "#b5cea8",
-    title: "#dcdcaa",
-    builtIn: "#4ec9b0",
-    tag: "#4fc1ff",
-  },
-};
-
-function highlightStyles(colors: HighlightColors): string {
-  return `
-      pre code.hljs { color: ${colors.text}; }
-      .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: ${colors.keyword}; }
-      .hljs-string, .hljs-regexp, .hljs-addition { color: ${colors.string}; }
-      .hljs-comment, .hljs-quote { color: ${colors.comment}; font-style: italic; }
-      .hljs-number, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-meta, .hljs-symbol { color: ${colors.number}; }
-      .hljs-title, .hljs-section { color: ${colors.title}; }
-      .hljs-built_in, .hljs-type, .hljs-bullet { color: ${colors.builtIn}; }
-      .hljs-name, .hljs-selector-id, .hljs-selector-class, .hljs-deletion { color: ${colors.tag}; }
+const HIGHLIGHT_STYLES = `
+      pre code.hljs { color: var(--mwe-hljs-text); }
+      .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: var(--mwe-hljs-keyword); }
+      .hljs-string, .hljs-regexp, .hljs-addition { color: var(--mwe-hljs-string); }
+      .hljs-comment, .hljs-quote { color: var(--mwe-hljs-comment); font-style: italic; }
+      .hljs-number, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-meta, .hljs-symbol { color: var(--mwe-hljs-number); }
+      .hljs-title, .hljs-section { color: var(--mwe-hljs-title); }
+      .hljs-built_in, .hljs-type, .hljs-bullet { color: var(--mwe-hljs-built-in); }
+      .hljs-name, .hljs-selector-id, .hljs-selector-class, .hljs-deletion { color: var(--mwe-hljs-tag); }
       .hljs-emphasis { font-style: italic; }
       .hljs-strong { font-weight: 600; }`;
-}
 
-export function getExtensionStyles(theme: "light" | "dark"): string {
+/**
+ * ダークテーマの図は文字や線が明るい色の画像のため、印刷しても暗い背景を残す
+ * （画像の色は印刷時の配色に切り替えられない）
+ */
+const DARK_DIAGRAM_PRINT_STYLES = `
+    @media print {
+      .mermaid-diagram {
+        background-color: ${THEME_PALETTES.dark.background};
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }`;
+
+export function getExtensionStyles(theme: ExportTheme): string {
   return `
     /* Syntax highlight */
-${highlightStyles(HIGHLIGHT_COLORS[theme])}
+${HIGHLIGHT_STYLES}
 
     /* Math */
     .math-display {
@@ -79,10 +58,6 @@ ${highlightStyles(HIGHLIGHT_COLORS[theme])}
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
     }
-
-    /* 印刷ではコードの背景を明るくするため、色もlightにする */
-    @media print {
-${highlightStyles(HIGHLIGHT_COLORS.light)}
-    }
+${theme === "dark" ? DARK_DIAGRAM_PRINT_STYLES : ""}
   `;
 }

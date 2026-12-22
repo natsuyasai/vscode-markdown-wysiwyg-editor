@@ -61,6 +61,18 @@ When("PDF用のHTMLを生成する", function (this: ExportWorld) {
   });
 });
 
+When("ダークテーマでPDF用のHTMLを生成する", function (this: ExportWorld) {
+  this.html = generateHtmlForPdf(this.markdown ?? "", baseDir(this), { theme: "dark" });
+});
+
+Then("HTMLの印刷時の指定に{string}が含まれる", function (this: ExportWorld, text: string) {
+  const printStyles = (this.html ?? "").split("@media print").slice(1);
+  assert.ok(
+    printStyles.some((block) => block.includes(text)),
+    `印刷時の指定に ${text} がありません`
+  );
+});
+
 Then("HTMLのタイトルは{string}である", function (this: ExportWorld, title: string) {
   assert.ok(
     this.html?.includes(`<title>${title}</title>`),

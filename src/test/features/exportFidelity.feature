@@ -42,3 +42,9 @@
     もし Shadow DOMのブログ用HTMLファイルとしてエクスポートする
     ならば HTMLに"<h2 id=\"表\">"が含まれる
     かつ HTMLに"shadow.getElementById"が含まれる
+
+  シナリオ: ダークテーマの印刷用HTMLは、印刷時にlightの配色へ切り替える
+    もし ダークテーマでPDF用のHTMLを生成する
+    ならば HTMLに"--mwe-heading: #ffffff;"が含まれる
+    かつ HTMLの印刷時の指定に"--mwe-heading: #24292e;"が含まれる
+    かつ HTMLの印刷時の指定に"--mwe-table-header-background: #f6f8fa;"が含まれる

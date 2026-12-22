@@ -97,7 +97,7 @@ export function renderMarkdownToHtml(
         if (language.toLowerCase() === "mermaid" && mermaidImages) {
           const dataUri = mermaidImages.get(text.trim());
           if (dataUri) {
-            return `<img src="${dataUri}" alt="mermaid diagram" style="display:block;max-width:100%;" />\n`;
+            return `<img src="${dataUri}" alt="mermaid diagram" class="mermaid-diagram" style="display:block;max-width:100%;" />\n`;
           }
         }
         if (language.toLowerCase() === "plantuml" && plantUmlImages) {
