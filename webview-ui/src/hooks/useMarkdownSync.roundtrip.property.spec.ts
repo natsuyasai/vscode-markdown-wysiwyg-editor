@@ -1,13 +1,12 @@
-import { Crepe } from "@milkdown/crepe";
-import { editorViewCtx, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import type { Crepe } from "@milkdown/crepe";
+import { editorViewCtx } from "@milkdown/kit/core";
 import { replaceAll } from "@milkdown/utils";
 import { act, renderHook } from "@testing-library/react";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { htmlBlockSchema, htmlSchema } from "@/components/MilkdownEditor/htmlPlugin";
-import { createRemarkStringifyOptions } from "@/components/MilkdownEditor/remarkConfig";
 import { useMarkdownSync } from "@/hooks/useMarkdownSync";
 import { vscode } from "@/utilities/vscode";
+import { createCrepeForTest } from "../test/crepeForTest";
 
 /**
  * 実際のエディタ（Crepe）に読み込ませて編集し、保存されるテキストを検証するプロパティベーステスト。
@@ -84,26 +83,7 @@ describe("実際のエディタを通した保存のプロパティ", { timeout:
   let crepe: Crepe;
 
   beforeAll(async () => {
-    const observer = class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    };
-    vi.stubGlobal("IntersectionObserver", observer);
-    vi.stubGlobal("ResizeObserver", observer);
-    crepe = new Crepe({ root: document.body.appendChild(document.createElement("div")) });
-    crepe.editor
-      .use(htmlSchema)
-      .use(htmlBlockSchema)
-      .config((ctx) => {
-        const options = createRemarkStringifyOptions();
-        ctx.update(remarkStringifyOptionsCtx, (previous) => ({
-          ...previous,
-          ...options,
-          handlers: { ...previous.handlers, ...options.handlers },
-        }));
-      });
-    await crepe.create();
+    crepe = await createCrepeForTest();
   });
 
   afterAll(async () => {

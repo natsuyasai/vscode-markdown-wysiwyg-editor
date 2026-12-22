@@ -6,21 +6,19 @@ import {
 import { Crepe } from "@milkdown/crepe";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
-import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import { replaceAll } from "@milkdown/utils";
 import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import { extractHeadings } from "../../utilities/extractHeadings";
 import { splitForEditor } from "../../utilities/parseFrontmatter";
 import { OutlineSidebar } from "../OutlineSidebar";
+import { configureSerialization } from "./configureSerialization";
 import {
   handlePlantUmlResult,
   renderMermaidPreview,
   renderPlantUmlPreview,
 } from "./diagramPreview";
-import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
 import "./MilkdownTheme.css";
-import { createRemarkStringifyOptions } from "./remarkConfig";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
@@ -156,22 +154,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     });
 
     const initializeEditor = async () => {
-      // HTMLサポート: デフォルトのhtmlスキーマを上書き
-      crepe.editor.use(htmlSchema).use(htmlBlockSchema);
-
-      // remark-stringifyのオプションをカスタマイズ（箇条書きマーカー、改行方式など）
-      crepe.editor.config((ctx) => {
-        const customOptions = createRemarkStringifyOptions();
-        ctx.update(remarkStringifyOptionsCtx, (prev) => ({
-          ...prev,
-          ...customOptions,
-          handlers: {
-            ...prev.handlers,
-            ...customOptions.handlers,
-          },
-        }));
-      });
-
+      configureSerialization(crepe.editor);
       await crepe.create();
       if (isMounted) {
         crepeRef.current = crepe;
