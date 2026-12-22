@@ -5,6 +5,8 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { replaceAll } from "@milkdown/utils";
 import { vi } from "vitest";
 import { configureSerialization } from "@/components/MilkdownEditor/configureSerialization";
+import { cleanupMarkdown } from "@/utilities/markdownCleanup";
+import { mergeUserEdits } from "@/utilities/threeWayMerge";
 
 /** 実際のエディタと同じ読み込み・書き出しの設定をした Crepe を、jsdom上に作る */
 export async function createCrepeForTest(): Promise<Crepe> {
@@ -54,4 +56,11 @@ export function positionAfter(doc: Node, text: string): number {
 export function insertAfter(crepe: Crepe, after: string, typed: string): void {
   const view = viewOf(crepe);
   view.dispatch(view.state.tr.insertText(typed, positionAfter(view.state.doc, after)));
+}
+
+/** 開いて編集してから保存したときに、ファイルへ書かれるMarkdown */
+export function saveAfter(crepe: Crepe, original: string, edit: () => void): string {
+  const baseline = roundtrip(crepe, original);
+  edit();
+  return mergeUserEdits(original, cleanupMarkdown(baseline), cleanupMarkdown(crepe.getMarkdown()));
 }
