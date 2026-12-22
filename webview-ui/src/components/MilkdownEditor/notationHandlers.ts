@@ -74,19 +74,41 @@ function avoidIntrawordUnderscore(base: Handle): Handle {
   };
 }
 
-/** `[]()` で書かれたリンクは、文字とURLが同じでも `<>` にしない */
+/** `<>` で囲んでも、文字とURLがそのまま読み直せるか */
+function isSafeInAngleBrackets({ url }: Link): boolean {
+  // `<>` の中ではエスケープが効かず、`\\` が増えたり、`|` で表のセルが分かれたりする
+  return /^https?:[^\\|]*$/.test(url);
+}
+
+/** 文字とURLが同じリンクを、元が `<>` か、`<>` にしても問題ない場合だけ `<>` で書き出す */
 function keepResourceLink(base: Handle): Handle {
   return (node: Annotated<Link, LinkNotation>, parent, state, info) => {
     const { resourceLink } = state.options;
-    state.options.resourceLink = node.form === "resource";
+    const isWrittenInAngleBrackets = (node.form ?? null) === null && !/[\\|]/.test(node.url);
+    state.options.resourceLink =
+      node.form === "resource" || !(isWrittenInAngleBrackets || isSafeInAngleBrackets(node));
     const value = base(node, parent, state, info);
     state.options.resourceLink = resourceLink;
     return value;
   };
 }
 
+/**
+ * `after: undefined` の条件を、条件なしに直す
+ *
+ * mdast-util-mathの `$` の条件は値がundefinedのキーを持ち、「次の文字がエスケープされるなら不要」と扱われる。
+ * そのままでは `$*x*$` が `$\*x*$` と書き出され、読み直すと数式になってしまう。
+ */
+function dropUndefinedConditions(state: State): void {
+  state.unsafe = state.unsafe.map((pattern) => {
+    const { after, ...rest } = pattern;
+    return after === undefined ? rest : pattern;
+  });
+}
+
 /** 登録済みのハンドラを、元の記法を保つものに置き換える */
 export function keepNotation(state: State): void {
+  dropUndefinedConditions(state);
   const wrappers: Record<string, (base: Handle) => Handle> = {
     link: keepResourceLink,
     list: keepListNotation,

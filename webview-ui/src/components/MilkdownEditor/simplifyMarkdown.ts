@@ -39,6 +39,14 @@ const NEIGHBORS: readonly (readonly [previous: string, next: string])[] = [
 const MAX_PARSED_LENGTH = 100_000;
 const MAX_CACHED_BLOCKS = 2_000;
 
+type Wrap = (text: string) => string;
+type CompareTrees = (before: Root, after: Root) => boolean;
+
+interface Budget {
+  /** 解析してよい残りの文字数 */
+  remaining: number;
+}
+
 interface Replacement {
   start: number;
   end: number;
@@ -51,8 +59,17 @@ function applyReplacements(value: string, replacements: Replacement[]): string {
     .reduce((text, { start, end, text: by }) => text.slice(0, start) + by + text.slice(end), value);
 }
 
+/** 文字がURLそのもののリンクか（`https://..` `www...` `a@b.c`） */
+function isUrlText(link: Link): boolean {
+  const text = toString(link);
+  return (
+    link.children.every((child) => child.type === "text") &&
+    [text, `http://${text}`, `mailto:${text}`].includes(link.url)
+  );
+}
+
 /** 位置情報を除き、分かれた文字ノードをつなげた、構文木の比較用の表現 */
-function fingerprint(node: Nodes): string {
+function fingerprint(node: Nodes, isPlainText: (link: Link) => boolean): string {
   const parts: string[] = [];
   let text = "";
   const flush = () => {
@@ -64,9 +81,11 @@ function fingerprint(node: Nodes): string {
   for (const child of "children" in node ? node.children : []) {
     if (child.type === "text") {
       text += child.value;
+    } else if (child.type === "link" && isPlainText(child)) {
+      text += toString(child);
     } else {
       flush();
-      parts.push(fingerprint(child));
+      parts.push(fingerprint(child, isPlainText));
     }
   }
   flush();
@@ -81,6 +100,32 @@ function collectLinks(node: Nodes): Annotated<Link, LinkNotation>[] {
     return [node];
   }
   return "children" in node ? node.children.flatMap(collectLinks) : [];
+}
+
+/** 構文としてリンクになっているもの。位置のないリンクは、文字の中のURLをremark-gfmが後から変えたもの */
+function writtenLinks(tree: Root): Link[] {
+  return collectLinks(tree).filter((link) => link.position);
+}
+
+function isSameTree(before: Root, after: Root): boolean {
+  return fingerprint(before, () => false) === fingerprint(after, () => false);
+}
+
+/**
+ * 文字として書かれたURLが新しくリンクになることだけを許して、同じ構文木か
+ *
+ * エスケープされたURL（`https\://..`）は、入力したURLが読み直したときにリンクになるように外す。
+ */
+function isSameExceptNewUrlLinks(before: Root, after: Root): boolean {
+  if (fingerprint(before, isUrlText) !== fingerprint(after, isUrlText)) {
+    return false;
+  }
+  const remaining = writtenLinks(after).map((link) => link.url);
+  return writtenLinks(before).every((link) => {
+    const index = remaining.indexOf(link.url);
+    remaining.splice(0, index + 1);
+    return index >= 0;
+  });
 }
 
 function normalizeLabel(label: string): string {
@@ -139,31 +184,36 @@ export class MarkdownSimplifier {
   #simplify(value: string, container: PhrasingContainer): string {
     const [before, after] = WRAPPERS[container.type];
     const definitions = this.#definitionsIn(value);
-    const wrap = (text: string) => `${before}${text}${after}${definitions}`;
-    const budget = { remaining: MAX_PARSED_LENGTH };
+    const wrap: Wrap = (text) => `${before}${text}${after}${definitions}`;
+    const budget: Budget = { remaining: MAX_PARSED_LENGTH };
 
-    const unwrapped = this.#reduce(
-      value,
-      this.#bareLinkReplacements(wrap(value), before.length, container),
-      [wrap],
-      budget
-    );
-    const lines = unwrapped.split("\n");
-    if (lines.length === 1) {
-      return this.#reduce(unwrapped, escapeReplacements(unwrapped), [wrap], budget);
-    }
+    const unescaped = this.#removeEscapes(value, wrap, budget);
+    const replacements = this.#bareLinkReplacements(wrap(unescaped), before.length, container);
+    return this.#reduce(unescaped, replacements, [wrap], isSameTree, budget);
+  }
+
+  #removeEscapes(value: string, wrap: Wrap, budget: Budget): string {
+    const lines = value.split("\n");
     const contexts = [
       wrap,
       ...NEIGHBORS.map(
-        ([previous, next]) =>
-          (line: string) =>
+        ([previous, next]): Wrap =>
+          (line) =>
             wrap(`${previous}\n${line}\n${next}`)
       ),
     ];
-    const simplified = lines
-      .map((line) => this.#reduce(line, escapeReplacements(line), contexts, budget))
+    const unescaped = lines
+      .map((line) =>
+        this.#reduce(
+          line,
+          escapeReplacements(line),
+          lines.length === 1 ? [wrap] : contexts,
+          isSameExceptNewUrlLinks,
+          budget
+        )
+      )
       .join("\n");
-    return this.#isSame(unwrapped, simplified, [wrap]) ? simplified : unwrapped;
+    return this.#isSame(value, unescaped, [wrap], isSameExceptNewUrlLinks) ? unescaped : value;
   }
 
   #definitionsIn(value: string): string {
@@ -184,8 +234,7 @@ export class MarkdownSimplifier {
     if (!links.some((link) => link.form === "bare")) {
       return [];
     }
-    // 位置のないリンクは、文字として書かれたURLから作られたもの
-    const written = collectLinks(this.#parse(wrapped)).filter((link) => link.position);
+    const written = writtenLinks(this.#parse(wrapped));
     if (written.length !== links.length) {
       return [];
     }
@@ -202,8 +251,9 @@ export class MarkdownSimplifier {
   #reduce(
     value: string,
     replacements: Replacement[],
-    contexts: ((text: string) => string)[],
-    budget: { remaining: number }
+    contexts: Wrap[],
+    isSame: CompareTrees,
+    budget: Budget
   ): string {
     const accepted: Replacement[] = [];
     const tryAll = (candidates: Replacement[]) => {
@@ -211,7 +261,14 @@ export class MarkdownSimplifier {
         return;
       }
       budget.remaining -= value.length * contexts.length;
-      if (this.#isSame(value, applyReplacements(value, [...accepted, ...candidates]), contexts)) {
+      if (
+        this.#isSame(
+          value,
+          applyReplacements(value, [...accepted, ...candidates]),
+          contexts,
+          isSame
+        )
+      ) {
         accepted.push(...candidates);
         return;
       }
@@ -226,10 +283,8 @@ export class MarkdownSimplifier {
     return applyReplacements(value, accepted);
   }
 
-  #isSame(before: string, after: string, contexts: ((text: string) => string)[]): boolean {
-    return contexts.every(
-      (wrap) => fingerprint(this.#parse(wrap(before))) === fingerprint(this.#parse(wrap(after)))
-    );
+  #isSame(before: string, after: string, contexts: Wrap[], isSame: CompareTrees): boolean {
+    return contexts.every((wrap) => isSame(this.#parse(wrap(before)), this.#parse(wrap(after))));
   }
 }
 
