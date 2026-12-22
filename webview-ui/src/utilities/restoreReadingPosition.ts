@@ -48,7 +48,8 @@ export function restoreReadingPosition(
       last = undefined;
       return;
     }
-    if (Math.abs(layout.scrollTop - target) > 1) {
+    // 最初は差がなくても移動する（実行中のスムーズスクロールを止めるため）
+    if (!last || Math.abs(layout.scrollTop - target) > 1) {
       scrollTo(target);
     }
     pending = false;

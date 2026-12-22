@@ -20,7 +20,9 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  // hiddenだとscrollIntoViewがこの中もスクロールし、本文の開始位置がずれたまま戻らない
+  overflow: clip;
+  min-width: 0;
 }
 
 // ツールバーの操作（フォーカス）で本文がスクロールしないようにする。

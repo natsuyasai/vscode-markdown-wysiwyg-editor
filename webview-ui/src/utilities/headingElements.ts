@@ -9,10 +9,18 @@ const CONTENT_SELECTOR = ".ProseMirror, .markdown-viewer";
  */
 export function getHeadingElements(root: ParentNode): HTMLElement[] {
   const content = [...root.querySelectorAll(CONTENT_SELECTOR)].at(-1);
-  if (!content) {
-    return [];
-  }
+  return content ? headingsIn(content) : [];
+}
+
+function headingsIn(content: Element): HTMLElement[] {
   return [...content.querySelectorAll<HTMLElement>(HEADING_SELECTOR)].filter(
     (heading) => (heading.textContent ?? "").trim() !== ""
   );
+}
+
+/** 要素が本文の見出しなら、その本文の中での順番とテキスト */
+export function locateHeading(element: Element): { index: number; text: string } | undefined {
+  const content = element.closest(CONTENT_SELECTOR);
+  const index = content ? headingsIn(content).indexOf(element as HTMLElement) : -1;
+  return index < 0 ? undefined : { index, text: element.textContent ?? "" };
 }

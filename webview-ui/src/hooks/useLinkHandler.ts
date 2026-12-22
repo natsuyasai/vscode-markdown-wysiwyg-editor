@@ -3,6 +3,7 @@ import type { Message } from "@message/messageTypeToWebview";
 import { useEffect } from "react";
 import { findAnchorTarget } from "../utilities/findAnchorTarget";
 import { classifyLink, type LinkTarget } from "../utilities/linkTarget";
+import { announceNavigation } from "../utilities/navigationEvent";
 import { vscode } from "../utilities/vscode";
 
 /** 開いた直後の文書で、移動先の見出しが描画されるのを待つ時間の上限（ms） */
@@ -52,7 +53,10 @@ export function useLinkHandler(): void {
     const handleMessage = (event: MessageEvent<Message>) => {
       if (event.data.type !== "revealAnchor") return;
       cancelReveal();
-      cancelReveal = revealWhenRendered((event.data.payload as { anchor: string }).anchor);
+      cancelReveal = revealWhenRendered(
+        (event.data.payload as { anchor: string }).anchor,
+        announceNavigation
+      );
     };
 
     document.addEventListener("mousedown", handleMouseDown, true);
@@ -86,19 +90,27 @@ function openLink(target: LinkTarget): void {
   }
 }
 
-function scrollToAnchor(anchor: string): boolean {
+function scrollToAnchor(anchor: string, behavior: ScrollBehavior = "smooth"): Element | undefined {
   const target = findAnchorTarget(anchor);
-  target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  return target !== undefined;
+  target?.scrollIntoView({ behavior, block: "start" });
+  return target;
 }
 
 /** 見出しへ移動する。まだ描画されていなければ、描画されるまで待つ。戻り値で待機を取り消せる */
-function revealWhenRendered(anchor: string): () => void {
-  if (scrollToAnchor(anchor)) {
+function revealWhenRendered(anchor: string, revealed: (target: Element) => void): () => void {
+  const reveal = () => {
+    // 移動先は読んでいる位置の復元に引き継ぐため、途中の位置が生じないようにすぐ移動する
+    const target = scrollToAnchor(anchor, "instant");
+    if (target) {
+      revealed(target);
+    }
+    return target !== undefined;
+  };
+  if (reveal()) {
     return () => {};
   }
   const observer = new MutationObserver(() => {
-    if (scrollToAnchor(anchor)) {
+    if (reveal()) {
       cancel();
     }
   });

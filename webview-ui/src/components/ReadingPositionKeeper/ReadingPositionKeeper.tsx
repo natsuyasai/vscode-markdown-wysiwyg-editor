@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
-import { getHeadingElements } from "../../utilities/headingElements";
+import { getHeadingElements, locateHeading } from "../../utilities/headingElements";
+import { onNavigation } from "../../utilities/navigationEvent";
 import {
   captureReadingPosition,
   type ReadingLayout,
@@ -33,6 +34,20 @@ function measure(): ReadingLayout {
  */
 export class ReadingPositionKeeper extends Component<ReadingPositionKeeperProps> {
   private restoring: (Restoring & { position: ReadingPosition }) | undefined;
+  private unsubscribe: (() => void) | undefined;
+
+  componentDidMount(): void {
+    // 拡張機能の要求による移動は、移動先を読んでいる位置にする（復元や遅れた描画で打ち消されないように）
+    this.unsubscribe = onNavigation((target) => {
+      const heading = locateHeading(target);
+      if (heading) {
+        this.restore({ kind: "heading", ...heading, offset: 0 });
+      } else {
+        this.restoring?.cancel();
+        this.restoring = undefined;
+      }
+    });
+  }
 
   getSnapshotBeforeUpdate(prevProps: ReadingPositionKeeperProps): ReadingPosition | null {
     if (prevProps.viewKey === this.props.viewKey) {
@@ -45,18 +60,22 @@ export class ReadingPositionKeeper extends Component<ReadingPositionKeeperProps>
   }
 
   componentDidUpdate(_props: unknown, _state: unknown, position?: ReadingPosition | null): void {
-    if (!position) {
-      return;
+    if (position) {
+      this.restore(position);
     }
+  }
+
+  componentWillUnmount(): void {
+    this.unsubscribe?.();
+    this.restoring?.cancel();
+  }
+
+  private restore(position: ReadingPosition): void {
     this.restoring?.cancel();
     this.restoring = {
       ...restoreReadingPosition(position, measure, (top) => window.scrollTo(0, top)),
       position,
     };
-  }
-
-  componentWillUnmount(): void {
-    this.restoring?.cancel();
   }
 
   render(): ReactNode {

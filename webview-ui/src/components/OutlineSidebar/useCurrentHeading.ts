@@ -1,6 +1,7 @@
 import { RefObject, useEffect, useState } from "react";
 import type { HeadingItem } from "../../utilities/extractHeadings";
 import { getHeadingElements } from "../../utilities/headingElements";
+import { onNavigation } from "../../utilities/navigationEvent";
 
 /** 見出しを通り過ぎたとみなす、固定ツールバー下端からの余裕（px） */
 const PASSED_MARGIN = 8;
@@ -49,12 +50,14 @@ export function useCurrentHeading(
     };
 
     update();
+    const unsubscribe = onNavigation(() => setSelectedIndex(null));
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     for (const type of USER_EVENTS) {
       window.addEventListener(type, release, true);
     }
     return () => {
+      unsubscribe();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       for (const type of USER_EVENTS) {
