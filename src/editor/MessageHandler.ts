@@ -92,6 +92,14 @@ export async function handleMessage(
       }
       return;
 
+    case "undo":
+    case "redo":
+      // コマンドはアクティブなエディタに作用するため、別のエディタを変更しないよう確認する
+      if (webviewPanel.active) {
+        await vscode.commands.executeCommand(message.type);
+      }
+      return;
+
     case "reload":
       context.updateWebview();
       return;

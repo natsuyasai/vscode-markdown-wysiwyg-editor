@@ -21,6 +21,7 @@
     "markuplint": "markuplint \"./src/**/*.{jsx,tsx}\""
   },
   "dependencies": {
+    "@codemirror/view": "^6.43.6",
     "@milkdown/crepe": "^7.23.0",
     "@milkdown/kit": "^7.23.0",
     "@milkdown/utils": "^7.23.0",

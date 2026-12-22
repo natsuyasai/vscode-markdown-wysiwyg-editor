@@ -18,6 +18,8 @@ export interface Message {
 export interface UpdateMessage extends Message {
   type: "update";
   payload: string;
+  /** 元に戻す・やり直しによる変更の場合に付ける（WebViewがカーソルを変更箇所へ移すため） */
+  reason?: "undo" | "redo";
 }
 
 export interface UpdateTheameMessage extends Message {

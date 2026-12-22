@@ -8,6 +8,7 @@ import { MilkdownEditor } from "./components/MilkdownEditor";
 import { useCustomCss } from "./hooks/useCustomCss";
 import { useExport } from "./hooks/useExport";
 import { useExtensionMessages } from "./hooks/useExtensionMessages";
+import { useHistoryKeys } from "./hooks/useHistoryKeys";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLinkHandler } from "./hooks/useLinkHandler";
 import { useMarkdownSync } from "./hooks/useMarkdownSync";
@@ -81,7 +82,12 @@ export default function App() {
       },
     ],
     element: window as unknown as HTMLElement,
+    // VS Codeの保存と二重に処理されないようにする（先に古い内容が書き込まれてしまうため）
+    capture: true,
   });
+
+  // 元に戻す・やり直し
+  useHistoryKeys();
 
   // 読み取り専用の間は、画像などの貼り付けとドロップを無効にする
   // 編集モードではCrepeのImageBlock.onUploadが画像処理を担当する

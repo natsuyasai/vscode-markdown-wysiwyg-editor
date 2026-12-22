@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { removeBlobImageReferences } from "../utilities/imagePathConverter";
+import { isImeComposing } from "../utilities/imeComposition";
 import { cleanupMarkdown } from "../utilities/markdownCleanup";
 import { mergeExternalChange } from "../utilities/mergeExternalChange";
-import { registerPendingEditsFlusher } from "../utilities/pendingEditsFlusher";
+import { collectEditorOutput, registerPendingEditsFlusher } from "../utilities/pendingEditsFlusher";
 import { mergeUserEdits } from "../utilities/threeWayMerge";
 import { vscode } from "../utilities/vscode";
 
@@ -89,6 +90,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
   /** 拡張機能の TextDocument と異なる編集があれば update を送る */
   const sendPendingUpdate = useCallback(() => {
+    collectEditorOutput();
     cancelScheduledUpdate();
     const composed = composeText();
     if (composed === null || composed === documentTextRef.current) {
@@ -101,10 +103,16 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
   const scheduleUpdate = useCallback(() => {
     cancelScheduledUpdate();
-    updateTimerRef.current = setTimeout(() => {
+    const sendUnlessComposing = () => {
+      if (isImeComposing()) {
+        // 変換途中の文字を文書（元に戻す操作の履歴）に残さない
+        updateTimerRef.current = setTimeout(sendUnlessComposing, UPDATE_DEBOUNCE_MS);
+        return;
+      }
       updateTimerRef.current = null;
       sendPendingUpdate();
-    }, UPDATE_DEBOUNCE_MS);
+    };
+    updateTimerRef.current = setTimeout(sendUnlessComposing, UPDATE_DEBOUNCE_MS);
   }, [cancelScheduledUpdate, sendPendingUpdate]);
 
   const setMarkdown = useCallback<React.Dispatch<React.SetStateAction<string>>>(
@@ -144,6 +152,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
         return;
       }
 
+      collectEditorOutput();
       cancelScheduledUpdate();
       const ours = composeText();
       const documentText = documentTextRef.current;
@@ -193,6 +202,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   );
 
   const handleApply = useCallback(() => {
+    collectEditorOutput();
     cancelScheduledUpdate();
     const composed = composeText();
     if (composed === null) {
