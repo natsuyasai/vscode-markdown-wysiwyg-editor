@@ -27,7 +27,7 @@ function baseDir(world: ExportWorld): string {
   return exportRoot(world);
 }
 
-function exportFile(world: ExportWorld, options: { scopedCss: boolean }) {
+function exportFile(world: ExportWorld, options: { scopedCss: boolean; useShadowDom?: boolean }) {
   const outputPath = exportPath(world, "out/exported.html");
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   exportToHtml(world.markdown ?? "", baseDir(world), outputPath, {
@@ -46,6 +46,10 @@ When("HTMLファイルとしてエクスポートする", function (this: Export
 
 When("ブログ用HTMLファイルとしてエクスポートする", function (this: ExportWorld) {
   exportFile(this, { scopedCss: true });
+});
+
+When("Shadow DOMのブログ用HTMLファイルとしてエクスポートする", function (this: ExportWorld) {
+  exportFile(this, { scopedCss: true, useShadowDom: true });
 });
 
 When("PDF用のHTMLを生成する", function (this: ExportWorld) {

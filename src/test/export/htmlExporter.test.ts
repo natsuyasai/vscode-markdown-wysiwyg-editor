@@ -146,7 +146,7 @@ suite("htmlExporter", () => {
 
       const result = renderMarkdownToHtml(markdown, mermaidImages);
 
-      assert.ok(result.includes('<code class="language-js">'));
+      assert.ok(result.includes('<code class="hljs language-js">'));
       assert.ok(!result.includes("<img"));
     });
 
@@ -205,14 +205,14 @@ suite("htmlExporter", () => {
 
   /**
    * 特性テスト（characterization test）。
-   * markedの更新でエクスポートHTMLの出力が変わらないことを確認する。期待値は現行（marked 18.0）の出力を固定したもの。
+   * markedの更新でエクスポートHTMLの出力が変わらないことを確認する。期待値は現行（marked 18.0 + 見出しid・色分けの拡張）の出力を固定したもの。
    */
   suite("renderMarkdownToHtml（markedの出力の特性）", () => {
     const cases: Array<{ name: string; markdown: string; html: string }> = [
       {
         name: "ATX見出し・Setext見出し・見出し内の強調",
         markdown: "# H1\n\n## H2 *em*\n\nSetext\n===",
-        html: "<h1>H1</h1>\n<h2>H2 <em>em</em></h2>\n<h1>Setext</h1>\n",
+        html: '<h1 id="h1">H1</h1>\n<h2 id="h2-em">H2 <em>em</em></h2>\n<h1 id="setext">Setext</h1>\n',
       },
       {
         name: "ネストした箇条書きと番号付きリスト",
@@ -229,7 +229,7 @@ suite("htmlExporter", () => {
       {
         name: "言語指定付きコードブロック（HTMLエスケープ）",
         markdown: '```ts\nconst a = 1 < 2 && "x";\n```',
-        html: '<pre><code class="language-ts">const a = 1 &lt; 2 &amp;&amp; &quot;x&quot;;\n</code></pre>\n',
+        html: '<pre><code class="hljs language-ts"><span class="hljs-keyword">const</span> a = <span class="hljs-number">1</span> &lt; <span class="hljs-number">2</span> &amp;&amp; <span class="hljs-string">&quot;x&quot;</span>;\n</code></pre>\n',
       },
       {
         name: "タイトル付きリンクとURLの自動リンク",

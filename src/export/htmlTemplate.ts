@@ -1,3 +1,6 @@
+import { escapeHtml } from "./escapeHtml";
+import { getExtensionStyles } from "./extensionStyles";
+
 export function generateHtmlDocument(
   content: string,
   title: string,
@@ -67,6 +70,49 @@ ${content}
 </html>`;
 }
 
+/**
+ * テンプレートをShadow DOMへ展開するスクリプト。
+ * ページ内リンクはShadow DOM内の要素に届かないため、クリックとURLのハッシュを自前で処理する。
+ */
+const SHADOW_DOM_SCRIPT = `    (() => {
+      const host = document.getElementById('mwe-shadow-host');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const template = document.getElementById('mwe-template');
+      shadow.appendChild(template.content.cloneNode(true));
+
+      const findTarget = (hash) => {
+        const names = [hash.slice(1)];
+        try {
+          names.push(decodeURIComponent(names[0]));
+        } catch {}
+        for (const name of names.filter(Boolean)) {
+          const target =
+            shadow.getElementById(name) || shadow.querySelector('a[name="' + CSS.escape(name) + '"]');
+          if (target) {
+            return target;
+          }
+        }
+        return null;
+      };
+      const jumpToHash = () => findTarget(location.hash)?.scrollIntoView();
+
+      shadow.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href^="#"]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
+        const hash = link.getAttribute('href');
+        const target = findTarget(hash);
+        if (target) {
+          event.preventDefault();
+          history.pushState(null, '', hash);
+          target.scrollIntoView();
+        }
+      });
+      window.addEventListener('hashchange', jumpToHash);
+      jumpToHash();
+    })();`;
+
 function generateShadowDomHtml(
   content: string,
   title: string,
@@ -94,22 +140,10 @@ ${content}
     </article>
   </template>
   <script>
-    const host = document.getElementById('mwe-shadow-host');
-    const shadow = host.attachShadow({ mode: 'open' });
-    const template = document.getElementById('mwe-template');
-    shadow.appendChild(template.content.cloneNode(true));
+${SHADOW_DOM_SCRIPT}
   </script>
 </body>
 </html>`;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
 }
 
 interface ThemeColors {
@@ -393,10 +427,11 @@ function getStyles(theme: "light" | "dark"): string {
         color: #0366d6;
       }
     }
-  `;
+${getExtensionStyles(theme)}`;
 }
 
-function getElementStyles(colors: ThemeColors): string {
+function getElementStyles(theme: "light" | "dark"): string {
+  const colors = getThemeColors(theme);
   return `
     .markdown-body {
       max-width: 980px;
@@ -612,12 +647,12 @@ function getElementStyles(colors: ThemeColors): string {
         color: #0366d6;
       }
     }
-  `;
+${getExtensionStyles(theme)}`;
 }
 
 function getScopedStyles(theme: "light" | "dark"): string {
   const colors = getThemeColors(theme);
-  const elementStyles = getElementStyles(colors);
+  const elementStyles = getElementStyles(theme);
 
   // .mwe-content 配下にすべてのセレクタをスコープ化
   const scopedElementStyles = scopeSelectors(elementStyles, ".mwe-content");
@@ -642,7 +677,7 @@ ${scopedElementStyles}`;
 
 function getShadowDomStyles(theme: "light" | "dark"): string {
   const colors = getThemeColors(theme);
-  const elementStyles = getElementStyles(colors);
+  const elementStyles = getElementStyles(theme);
 
   return `
       :host {
@@ -665,10 +700,13 @@ ${elementStyles}`;
 /**
  * CSSセレクタをスコープ化する。
  * 各ルールのセレクタに指定されたプレフィックスを付加する。
- * @mediaルール内のセレクタも再帰的に処理する。
+ * @mediaなどのat-ruleはそのままにして、中のセレクタをスコープ化する。
  */
 function scopeSelectors(css: string, prefix: string): string {
-  return css.replace(/([^{}@/]+)\{/g, (_match: string, selectors: string) => {
+  return css.replace(/([^{}/]+)\{/g, (match: string, selectors: string) => {
+    if (selectors.trim().startsWith("@")) {
+      return match;
+    }
     const scoped = selectors
       .split(",")
       .map((selector) => {
