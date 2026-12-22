@@ -30,6 +30,19 @@ import { buildWebviewHtml } from "./webviewHtml";
 import * as fs from "fs";
 import * as path from "path";
 
+function toUpdateReason(
+  reason: vscode.TextDocumentChangeReason | undefined
+): UpdateMessage["reason"] {
+  switch (reason) {
+    case vscode.TextDocumentChangeReason.Undo:
+      return "undo";
+    case vscode.TextDocumentChangeReason.Redo:
+      return "redo";
+    default:
+      return undefined;
+  }
+}
+
 /**
  * エディタの登録に使う VS Code API（テストで記録用の実装に差し替えられるようにする）
  */
@@ -188,12 +201,13 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       exists: (fsPath) => fs.existsSync(fsPath),
     };
 
-    function updateWebview() {
+    function updateWebview(reason?: UpdateMessage["reason"]) {
       // WebViewは常にLFで扱う。ローカル画像パスとリンクパスを表示用URIに変換して送る
       const lfText = document.getText().replace(/\r\n/g, "\n");
       webviewPanel.webview.postMessage({
         type: "update",
         payload: convertPathsForDisplay(lfText, pathEnv, pathRegistry),
+        ...(reason !== undefined && { reason }),
       } satisfies UpdateMessage);
     }
     // WebViewの内容を TextDocument に反映・保存する（表示用URIは元の表記に戻す）
@@ -210,7 +224,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       if (documentSync.isOwnChange(e)) {
         return;
       }
-      updateWebview();
+      updateWebview(toUpdateReason(e.reason));
     });
 
     // Receive message from the webview.
@@ -226,7 +240,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
               extensionPath: this.context.extensionPath,
               applyWebviewText: (text) => documentSync.apply(text),
               saveWebviewText: (text) => documentSync.save(text),
-              updateWebview,
+              updateWebview: () => { updateWebview(); },
               updateTheme,
               sendDocumentInfo,
               sendSettings,

@@ -20,6 +20,8 @@
       | {"type":"save","payload":"# 見出し"}                                                                                |
       | {"type":"save","payload":""}                                                                                       |
       | {"type":"reload"}                                                                                                  |
+      | {"type":"undo"}                                                                                                    |
+      | {"type":"redo"}                                                                                                    |
       | {"type":"saveImage","payload":{"requestId":"r1","imageData":"data:image/png;base64,AAAA","fileName":"a.png","mimeType":"image/png"}} |
       | {"type":"saveImage","payload":{"requestId":"r1","imageData":"AAAA","fileName":"","mimeType":"image/png"}}          |
       | {"type":"renderPlantUml","payload":{"code":"A -> B","requestId":"r2"}}                                             |
