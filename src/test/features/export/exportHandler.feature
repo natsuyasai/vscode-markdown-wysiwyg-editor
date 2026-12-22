@@ -17,7 +17,7 @@
     前提 エクスポートの保存先として、一時ディレクトリの"out/result.html"が選ばれる
     もし WebViewからHTMLエクスポートを実行する
     ならば HTMLに"<title>handler-doc</title>"が含まれる
-    かつ HTMLに"<h1>見出し</h1>"が含まれる
+    かつ HTMLに"<h1 id=\"見出し\">見出し</h1>"が含まれる
     かつ HTMLに"<body class=\"light\">"が含まれる
     かつ WebViewにエクスポート成功が通知される
     かつ WebViewへのエクスポート成功の通知に"HTMLファイルをエクスポートしました"が含まれる
@@ -33,7 +33,7 @@
     もし WebViewからブログ用HTMLエクスポートを実行する
     ならば HTMLに"<title>handler-doc</title>"が含まれる
     かつ HTMLに"<div class=\"mwe-content\">"が含まれる
-    かつ HTMLに"<h1>見出し</h1>"が含まれる
+    かつ HTMLに"<h1 id=\"mwe-見出し\">見出し</h1>"が含まれる
     かつ WebViewへのエクスポート成功の通知に"ブログ用HTMLファイルをエクスポートしました"が含まれる
 
   シナリオ: ブログ用HTMLエクスポートはShadow DOMの設定に従う
@@ -56,13 +56,13 @@
     前提 ユーザー設定のカスタムCSSとして、相対パス"custom.css"を指定している
     かつ エクスポートの保存先として、一時ディレクトリの"out/result.html"が選ばれる
     もし WebViewからHTMLエクスポートを実行する
-    ならば HTMLに"<h1>見出し</h1>"が含まれる
+    ならば HTMLに"<h1 id=\"見出し\">見出し</h1>"が含まれる
     かつ WebViewにエクスポート成功が通知される
 
   シナリオ: PDFエクスポートは一時HTMLをブラウザで開く
     もし WebViewからPDFエクスポートを実行する
     ならば HTMLに"<title>handler-doc</title>"が含まれる
-    かつ HTMLに"<h1>見出し</h1>"が含まれる
+    かつ HTMLに"<h1 id=\"見出し\">見出し</h1>"が含まれる
     かつ WebViewへのエクスポート成功の通知に"ブラウザでHTMLを開きました"が含まれる
 
   シナリオ: 保存ダイアログをキャンセルすると何も書き出さない

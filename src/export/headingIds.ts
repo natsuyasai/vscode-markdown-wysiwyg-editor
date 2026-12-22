@@ -1,0 +1,104 @@
+import { type Token, type Tokens } from "marked";
+
+/** 見出しのトークン。idは文書全体を走査してから決まる */
+export type HeadingToken = Tokens.Heading & { id?: string };
+
+/**
+ * 見出しのテキストからIDを作る。
+ * WebView側の generateHeadingId（webview-ui/src/utilities/extractHeadings.ts）と同じ規則にする。
+ */
+function generateHeadingId(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\sぁ-ゖ゠-ヿ一-龯가-힯-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+$/, "");
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: "\u00a0",
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity, name: string) => {
+    if (!name.startsWith("#")) {
+      return NAMED_ENTITIES[name] ?? entity;
+    }
+    const hex = name[1].toLowerCase() === "x";
+    const code = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
+/** 装飾を除いた表示テキスト。画像の代替テキストと脚注の参照は含めない */
+function plainText(tokens: Token[]): string {
+  return tokens
+    .map((token) => {
+      switch (token.type) {
+        case "image":
+        case "br":
+        case "footnoteRef":
+          return "";
+        case "codespan":
+        case "html":
+        case "inlineMath":
+          return (token as Tokens.Generic).text as string;
+        default: {
+          const { tokens: children, text } = token as Tokens.Generic;
+          return children ? plainText(children) : decodeEntities(text as string);
+        }
+      }
+    })
+    .join("");
+}
+
+/**
+ * 見出しのトークンへ、文書順に呼ばれることを前提にIDを振る関数を作る。
+ * 同じIDになる見出しには、アウトラインと同じく連番を付ける。
+ * IDにできる文字がない見出しにはIDを付けない。
+ */
+export function createHeadingIdAssigner(prefix: string) {
+  const counts = new Map<string, number>();
+  const assignedIds = new Set<string>();
+  const assign = (heading: HeadingToken): void => {
+    const text = plainText(heading.tokens).trim();
+    if (text === "") {
+      return;
+    }
+    const baseId = generateHeadingId(text);
+    const count = counts.get(baseId) ?? 0;
+    counts.set(baseId, count + 1);
+    const id = count > 0 ? `${baseId}-${String(count)}` : baseId;
+    if (id !== "") {
+      assignedIds.add(id);
+      heading.id = `${prefix}${id}`;
+    }
+  };
+  return { assign, assignedIds };
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** HTML中の、見出しを指すページ内リンクに、見出しのIDと同じ接頭辞を付ける */
+export function prefixHeadingLinks(
+  html: string,
+  headingIds: ReadonlySet<string>,
+  prefix: string
+): string {
+  return html.replace(
+    /(<a\s(?:[^>]*?\s)?href=)(["'])#(.*?)\2/gi,
+    (link, head: string, quote: string, target: string) =>
+      headingIds.has(safeDecode(target)) ? `${head}${quote}#${prefix}${target}${quote}` : link
+  );
+}
