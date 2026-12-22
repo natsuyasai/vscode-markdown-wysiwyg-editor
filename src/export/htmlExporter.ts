@@ -3,6 +3,7 @@ import * as path from "path";
 import { Marked, type Tokens } from "marked";
 import markedFootnote from "marked-footnote";
 import { highlightCodeBlock } from "./codeHighlight";
+import { diagramImageTag } from "./diagramImage";
 import { stripFrontmatter } from "./frontmatter";
 import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "./headingIds";
 import { mathExtensions } from "./mathExtension";
@@ -101,13 +102,13 @@ export function renderMarkdownToHtml(
         if (language.toLowerCase() === "mermaid" && mermaidImages) {
           const dataUri = mermaidImages.get(text.trim());
           if (dataUri) {
-            return `<img src="${dataUri}" alt="mermaid diagram" class="mermaid-diagram" style="display:block;max-width:100%;" />\n`;
+            return diagramImageTag("mermaid", dataUri);
           }
         }
         if (language.toLowerCase() === "plantuml" && plantUmlImages) {
           const dataUri = plantUmlImages.get(text.trim());
           if (dataUri) {
-            return `<img src="${dataUri}" alt="plantuml diagram" style="display:block;max-width:100%;" />\n`;
+            return diagramImageTag("plantuml", dataUri);
           }
         }
         return highlightCodeBlock(text, language) ?? false;
