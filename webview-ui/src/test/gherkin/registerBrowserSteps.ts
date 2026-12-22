@@ -13,5 +13,7 @@ import.meta.glob("/src/**/*.browser.steps.ts", { eager: true });
 // シナリオ間で描画結果が残らないようにする
 After(() => {
   cleanup();
+  // 表示の状態（アウトラインの開閉など）を、次のシナリオに引き継がない
+  localStorage.removeItem("vscodeState");
   return Promise.resolve();
 });

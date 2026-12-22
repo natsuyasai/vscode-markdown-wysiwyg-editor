@@ -25,6 +25,7 @@ import {
   renderPlantUmlPreview,
 } from "./diagramPreview";
 import { createDocChangePlugin } from "./docChangePlugin";
+import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
 import { linkHrefSchema } from "./linkPlugin";
@@ -165,7 +166,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       root: divRef.current,
       defaultValue: initialSplit.body,
       featureConfigs: {
+        ...editorLocale,
         [Crepe.Feature.CodeMirror]: {
+          ...editorLocale[Crepe.Feature.CodeMirror],
           // 編集していないコードブロックが外部で変わっても、そこまでスクロールしない（true で既定の動作を止める）
           extensions: [CodeMirrorView.scrollHandler.of((codeView) => !codeView.hasFocus)],
           renderPreview: (language, content, applyPreview) => {
@@ -181,13 +184,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
             }
             return null; // その他の言語はプレビューなし
           },
-          previewToggleButton: (previewOnly: boolean) =>
-            previewOnly ? "Show Source" : "Show Preview",
-          previewLabel: "Preview",
-          previewLoading: "Loading...",
           previewOnlyByDefault: true,
         },
         [Crepe.Feature.ImageBlock]: {
+          ...editorLocale[Crepe.Feature.ImageBlock],
           onUpload: createUploadImage(),
         },
       },
