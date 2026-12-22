@@ -1,7 +1,11 @@
 import * as fs from "fs";
 import * as path from "path";
 import { Marked, type Tokens } from "marked";
+import markedFootnote from "marked-footnote";
+import { highlightCodeBlock } from "./codeHighlight";
 import { stripFrontmatter } from "./frontmatter";
+import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "./headingIds";
+import { mathExtensions } from "./mathExtension";
 import { embedImagesInHtml, resolveImageDataUri } from "./imageEmbedder";
 import { generateHtmlDocument, generateScopedHtmlDocument } from "./htmlTemplate";
 
@@ -53,16 +57,26 @@ function extractLang(infostring: string | undefined): string {
  * 一致しない図のブロックや、図以外のコードブロックは
  * marked既定のコードブロック出力にフォールバックする。
  * imageBasePathが指定されている場合、Markdownの画像記法のローカル画像をdata URIとして埋め込む。
+ * 見出し・脚注・数式は編集画面と同じ解釈で出力し、対応する言語のコードは色分けする。
+ * idPrefixは、見出しと脚注のidと、それらを指すページ内リンクに付ける。
  */
 export function renderMarkdownToHtml(
   markdown: string,
   mermaidImages?: Map<string, string>,
   imageBasePath?: string,
-  plantUmlImages?: Map<string, string>
+  plantUmlImages?: Map<string, string>,
+  idPrefix = ""
 ): string {
+  const headingIds = createHeadingIdAssigner(idPrefix);
   const instance = new Marked({ gfm: true, breaks: false });
+  // 脚注のidは、見出しのidに使えない ":" を含めて、重ならないようにする
+  instance.use(markedFootnote({ prefixId: `${idPrefix}fn:`, description: "脚注" }));
   instance.use({
+    extensions: mathExtensions,
     walkTokens(token) {
+      if (token.type === "heading") {
+        headingIds.assign(token as HeadingToken);
+      }
       // コードブロックやインラインコードの中は画像のトークンにならないため、埋め込み対象にならない。
       // 同じ記法が複数あっても、画像のトークンごとに埋め込む
       if (imageBasePath !== undefined && token.type === "image") {
@@ -74,6 +88,10 @@ export function renderMarkdownToHtml(
       }
     },
     renderer: {
+      heading({ tokens, depth, id }: HeadingToken): string {
+        const idAttribute = id ? ` id="${id}"` : "";
+        return `<h${String(depth)}${idAttribute}>${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
+      },
       code({ text, lang }: Tokens.Code): string | false {
         const language = extractLang(lang);
         if (language.toLowerCase() === "mermaid" && mermaidImages) {
@@ -88,12 +106,13 @@ export function renderMarkdownToHtml(
             return `<img src="${dataUri}" alt="plantuml diagram" style="display:block;max-width:100%;" />\n`;
           }
         }
-        return false;
+        return highlightCodeBlock(text, language) ?? false;
       },
     },
   });
 
-  return instance.parse(markdown, { async: false });
+  const html = instance.parse(markdown, { async: false });
+  return idPrefix ? prefixHeadingLinks(html, headingIds.assignedIds, idPrefix) : html;
 }
 
 /**
@@ -102,12 +121,15 @@ export function renderMarkdownToHtml(
  */
 function renderExportBody(markdown: string, basePath: string, options: ExportOptions): string {
   const { embedImages = true, mermaidImages, plantUmlImages } = options;
+  // ブログ用は、他のページへ埋め込まれるためidに接頭辞を付ける（Shadow DOMはidが分離される）
+  const idPrefix = options.scopedCss && !options.useShadowDom ? "mwe-" : "";
   const body = stripFrontmatter(markdown);
   const html = renderMarkdownToHtml(
     body,
     mermaidImages,
     embedImages ? basePath : undefined,
-    plantUmlImages
+    plantUmlImages,
+    idPrefix
   );
   return embedImages ? embedImagesInHtml(html, basePath) : html;
 }

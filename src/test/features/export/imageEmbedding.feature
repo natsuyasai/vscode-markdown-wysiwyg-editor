@@ -32,7 +32,7 @@
   シナリオ: フェンスコードブロック内の画像記法は埋め込まれない
     前提 次のMarkdown:
       """
-      ```markdown
+      ```text
       ![コード内](img.png)
       ```
       """
@@ -52,14 +52,14 @@
   シナリオ: コードブロック内と本文に同じ画像記法があっても本文側の画像が埋め込まれる
     前提 次のMarkdown:
       """
-      ```markdown
+      ```text
       ![同じ](img.png)
       ```
 
       ![同じ](img.png)
       """
     もし HTMLファイルとしてエクスポートする
-    ならば HTMLに"<code class=\"language-markdown\">![同じ](img.png)"が含まれる
+    ならば HTMLに"language-text"が含まれる
     かつ エクスポートしたHTMLで代替テキスト"同じ"の画像はdata URIで埋め込まれている
     かつ エクスポートしたHTMLに、data URIで埋め込まれた画像は1個ある
 
@@ -99,7 +99,7 @@
   シナリオ: PDF用のHTMLでもコードブロック内の画像記法は埋め込まれない
     前提 次のMarkdown:
       """
-      ```markdown
+      ```text
       ![コード内](img.png)
       ```
 

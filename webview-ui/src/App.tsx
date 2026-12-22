@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import styles from "./App.module.scss";
 import { ContextMenu } from "./components/ContextMenu";
 import { EditorToolbar } from "./components/EditorToolbar";
@@ -12,6 +12,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLinkHandler } from "./hooks/useLinkHandler";
 import { useMarkdownSync } from "./hooks/useMarkdownSync";
 import { useReadonlyInputGuard } from "./hooks/useReadonlyInputGuard";
+import { useScrollPaddingTop } from "./hooks/useScrollPaddingTop";
 import { useTheme } from "./hooks/useTheme";
 
 export default function App() {
@@ -86,10 +87,13 @@ export default function App() {
   // 編集モードではCrepeのImageBlock.onUploadが画像処理を担当する
   useReadonlyInputGuard(readonly);
 
+  const headerRef = useRef<HTMLElement>(null);
+  useScrollPaddingTop(headerRef);
+
   return (
     <>
       <div className={styles.root} data-theme={theme}>
-        <header className={styles.toolbar}>
+        <header ref={headerRef} className={styles.toolbar}>
           <EditorToolbar
             readonly={readonly}
             onReadonlyChange={setReadonly}

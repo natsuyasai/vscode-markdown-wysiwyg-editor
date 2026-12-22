@@ -11,8 +11,14 @@ export default defineConfig({
       "@": resolve("src/"),
     },
   },
+  // WebViewのリソースURLはルート直下ではないため、アセットは相対パスで参照する
+  base: "./",
   build: {
     outDir: "build",
+    // modulepreloadのlink要素はnonceを持てずCSPに拒否されるので、JSの先読みはしない
+    modulePreload: {
+      resolveDependencies: (_filename, deps) => deps.filter((dep) => dep.endsWith(".css")),
+    },
     rollupOptions: {
       output: {
         entryFileNames: `assets/[name].js`,
