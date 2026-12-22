@@ -14,6 +14,10 @@ import { quickpickle } from "quickpickle";
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // テストの途中で見つかると、Viteが依存を最適化し直してページを再読み込みし、実行中のテストが失敗する
+    optimizeDeps: {
+      include: ["react-dom/client"],
+    },
     test: {
       projects: [
         {
