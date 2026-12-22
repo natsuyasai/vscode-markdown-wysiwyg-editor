@@ -25,6 +25,8 @@ import {
   getLocalWorkspaceFolderPaths,
 } from "../util/localResourceRoots";
 import { getCustomCssBaseDir, reportCustomCssErrorsOnce } from "./customCssWarnings";
+import { registerEditorCommands } from "./editorCommands";
+import { EditorPanels } from "./editorPanels";
 import { WebviewDocumentSync } from "./webviewDocumentSync";
 import { buildWebviewHtml } from "./webviewHtml";
 import * as fs from "fs";
@@ -34,7 +36,7 @@ import * as path from "path";
  * エディタの登録に使う VS Code API（テストで記録用の実装に差し替えられるようにする）
  */
 export interface EditorRegistrationApi {
-  registerCommand(command: string, callback: () => void): vscode.Disposable;
+  registerCommand(command: string, callback: (...args: unknown[]) => unknown): vscode.Disposable;
   registerCustomEditorProvider(
     viewType: string,
     provider: vscode.CustomTextEditorProvider,
@@ -62,20 +64,19 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
     context: vscode.ExtensionContext,
     api: EditorRegistrationApi = defaultEditorRegistrationApi
   ): vscode.Disposable {
-    // 現在アクティブなファイルを開くコマンドを登録
-    const openEditorCommand = api.registerCommand("markdown-wysiwyg-editor.openEditor", () => {
-      const activeEditor = vscode.window.activeTextEditor;
-      if (!activeEditor) {
-        void vscode.window.showErrorMessage("markdown-wysiwyg-editor: No active editor.");
-        return;
-      }
-      const uri = activeEditor.document.uri;
-      void vscode.commands.executeCommand("vscode.openWith", uri, EditorProvider.viewType);
+    const panels = new EditorPanels((uris) => {
+      // タブの右クリックメニューで、WYSIWYGで開いている文書かどうかを判定するために使う
+      void vscode.commands.executeCommand(
+        "setContext",
+        "markdown-wysiwyg-editor.openResources",
+        uris
+      );
     });
+    const commands = registerEditorCommands(api, EditorProvider.viewType, panels);
 
     const customEditorProvider = api.registerCustomEditorProvider(
       EditorProvider.viewType,
-      new EditorProvider(context),
+      new EditorProvider(context, panels),
       {
         webviewOptions: {
           enableFindWidget: true,
@@ -86,15 +87,18 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
     );
 
     // 呼び出し側（activate）が subscriptions に追加し、拡張機能の破棄時にまとめて解除する
-    return vscode.Disposable.from(openEditorCommand, customEditorProvider);
+    return vscode.Disposable.from(commands, customEditorProvider);
   }
 
   // package.jsonのviewTypeと一致させる
   private static readonly viewType = "markdown-wysiwyg-editor.openEditor";
   private readonly context: vscode.ExtensionContext;
 
-  constructor(context: vscode.ExtensionContext) {
+  private readonly panels: EditorPanels;
+
+  constructor(context: vscode.ExtensionContext, panels = new EditorPanels()) {
     this.context = context;
+    this.panels = panels;
   }
 
   /**
@@ -119,7 +123,9 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       // ローカル画像ファイルへのアクセスを許可
       localResourceRoots: computeLocalResourceRoots(this.context.extensionUri, imageRoots),
     };
-    webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
+    webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview, document);
+
+    const editorPanel = this.panels.add(document.uri, webviewPanel);
 
     function updateTheme() {
       webviewPanel.webview.postMessage({
@@ -231,6 +237,9 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
               sendDocumentInfo,
               sendSettings,
               getThemeKind: () => EditorProvider.getThemeKind(),
+              completeFlush: (requestId) => {
+                editorPanel.completeFlush(requestId);
+              },
             })
           )
           .catch((error: unknown) => {
@@ -272,6 +281,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
 
     // Make sure we get rid of the listener when our editor is closed.
     webviewPanel.onDidDispose(() => {
+      editorPanel.dispose();
       themeChangeSubscription.dispose();
       changeDocumentSubscription.dispose();
       webviewReceiveMessageSubscription.dispose();
@@ -298,7 +308,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
   /**
    * Get the static HTML used for in our editor's webviews.
    */
-  private getHtmlForWebview(webview: vscode.Webview): string {
+  private getHtmlForWebview(webview: vscode.Webview, document: vscode.TextDocument): string {
     const extensionUri = this.context.extensionUri;
     // The CSS file from the React build output
     const stylesUri = getUri(webview, extensionUri, ["webview-ui", "build", "assets", "index.css"]);
@@ -312,6 +322,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       scriptUri: scriptUri.toString(),
       nonce: getNonce(),
       lang: vscode.env.language,
+      documentUri: document.uri.toString(),
     });
   }
 }

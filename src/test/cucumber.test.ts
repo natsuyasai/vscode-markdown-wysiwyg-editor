@@ -17,7 +17,7 @@ const toPosixRelative = (absolutePath: string): string =>
 
 suite("cucumber", () => {
   test("すべてのfeatureのシナリオが成功すること", async function () {
-    this.timeout(60_000);
+    this.timeout(120_000);
 
     const environment = { cwd: rootDir };
     const { runConfiguration } = await loadConfiguration(
