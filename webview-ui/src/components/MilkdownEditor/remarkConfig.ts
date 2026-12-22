@@ -21,8 +21,13 @@ const hardBreakHandler: Handle = (_node, _parent, state, info) => {
  * Milkdownデフォルトのtextハンドラを改善し、テーブルセル内での安全性を確保する。
  * - trailing spacesの`&#20;`エンコーディングを回避（Milkdownの本来の目的）
  * - テーブルセル内など改行が不正となる文脈では`state.safe()`を使用して安全に処理する
+ * - ノーブレークスペースは、通常の空白と見分けられるように`&nbsp;`で出力する
+ *   （利用者が書いた`&nbsp;`を、同じ行を編集しても保つため）
  */
-const textHandler: Handle = (node, _parent, state, info) => {
+const textHandler: Handle = (node, parent, state, info) =>
+  serializeText(node, parent, state, info).replaceAll("\u00A0", "&nbsp;");
+
+const serializeText: Handle = (node, _parent, state, info) => {
   const value = (node as { value: string }).value;
 
   // テーブルセル内の場合はstate.safe()を使用して改行文字等を適切にエスケープする

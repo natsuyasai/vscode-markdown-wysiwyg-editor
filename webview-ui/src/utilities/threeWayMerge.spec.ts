@@ -190,4 +190,37 @@ describe("mergeUserEdits", () => {
       expect(mergeUserEdits(original, baseline, current)).toBe("- a\n\n- b");
     });
   });
+
+  describe("行数の変わる正規化でも、ブロック単位で対応付けること", () => {
+    const edit = (original: string, baseline: string, from: string, to: string) =>
+      mergeUserEdits(original, baseline, baseline.replace(from, to));
+
+    it("Setext見出しを編集すると下線ごと置き換わり、次の画像は変わらない", () => {
+      const original = "Title\n=====\n\n![my alt](a.png)\n\nend";
+      const baseline = "# Title\n\n![1.00](a.png)\n\nend";
+      expect(edit(original, baseline, "Title", "Title2")).toBe(
+        "# Title2\n\n![my alt](a.png)\n\nend"
+      );
+    });
+
+    it("字下げコードを編集すると、フェンスを含むコード全体が置き換わる", () => {
+      expect(edit("p\n\n    x\n    y\n\n* q", "p\n\n```\nx\ny\n```\n\n- q", "y", "y2")).toBe(
+        "p\n\n```\nx\ny2\n```\n\n* q"
+      );
+    });
+
+    it("参照リンクの段落を編集しても、出力されないリンク定義は残る", () => {
+      const original = "see [x][r]\n\n[r]: http://e.com\n\n* a";
+      const baseline = "see [x](http://e.com)\n\n- a";
+      expect(edit(original, baseline, "see", "See")).toBe(
+        "See [x](http://e.com)\n\n[r]: http://e.com\n\n* a"
+      );
+    });
+
+    it("空行なしで続く段落・見出し・リストの1つを編集しても、ほかは変わらない", () => {
+      const original = "p_a\n# h_a\nq_a\n* a\n* b";
+      const baseline = "p\\_a\n\n# h\\_a\n\nq\\_a\n\n- a\n- b";
+      expect(edit(original, baseline, "h\\_a", "h2")).toBe("p_a\n# h2\nq_a\n* a\n* b");
+    });
+  });
 });
