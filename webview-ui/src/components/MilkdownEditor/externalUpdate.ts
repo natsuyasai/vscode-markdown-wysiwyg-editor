@@ -54,7 +54,8 @@ export function createExternalUpdateTransaction(
   }
   if (state.doc.childCount === 1 && isEmptyParagraph(state.doc.child(0))) {
     // 空の文書への読み込み（文書を開いた直後など）では、文書の先頭から始める
-    return tr.setSelection(Selection.atStart(tr.doc));
+    const start = Selection.findFrom(tr.doc.resolve(0), 1, true) ?? Selection.atStart(tr.doc);
+    return tr.setSelection(start);
   }
   if (state.selection instanceof TextSelection) {
     // カーソルの位置に挿入された文字の前にカーソルを残す

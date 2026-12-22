@@ -2,22 +2,29 @@ import {
   Message,
   PlantUmlResultMessage,
   SaveImageResultMessage,
+  UpdateMessage,
 } from "@message/messageTypeToWebview";
 import { Crepe } from "@milkdown/crepe";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
-import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import { editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import type { Ctx } from "@milkdown/kit/ctx";
+import { history } from "@milkdown/kit/plugin/history";
+import type { Node } from "@milkdown/kit/prose/model";
 import { replaceAll } from "@milkdown/utils";
 import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import { extractHeadings } from "../../utilities/extractHeadings";
 import { splitForEditor } from "../../utilities/parseFrontmatter";
+import { registerEditorOutputCollector } from "../../utilities/pendingEditsFlusher";
 import { OutlineSidebar } from "../OutlineSidebar";
 import {
   handlePlantUmlResult,
   renderMermaidPreview,
   renderPlantUmlPreview,
 } from "./diagramPreview";
+import { createDocChangePlugin } from "./docChangePlugin";
+import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { htmlBlockSchema, htmlSchema } from "./htmlPlugin";
 import "./MilkdownTheme.css";
 import { createRemarkStringifyOptions } from "./remarkConfig";
@@ -26,6 +33,34 @@ import { scrollToHeadingInEditor } from "./scrollToHeading";
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n/g, "\n");
+}
+
+/** 編集が止まってから、変更をMarkdownにして通知するまでの待ち時間（ms） */
+const OUTPUT_DEBOUNCE_MS = 200;
+
+/** 外部で変わった本文を、フォーカスとカーソルを保ったままエディタへ反映する */
+function applyExternalBody(body: string, caret: ExternalUpdateOptions["caret"]) {
+  return (ctx: Ctx): void => {
+    const view = ctx.get(editorViewCtx);
+    // パーサーは解析できないとき文書を返さないことがある
+    const next = ctx.get(parserCtx)(body) as Node | undefined;
+    if (!next) {
+      return;
+    }
+    const hadFocus = view.dom.contains(document.activeElement);
+    const followChange = hadFocus && caret === "follow-change";
+    const tr = createExternalUpdateTransaction(view.state, next, {
+      caret: followChange ? "follow-change" : "keep",
+    });
+    if (!tr.docChanged) {
+      return;
+    }
+    view.dispatch(followChange ? tr.scrollIntoView() : tr);
+    // コードブロックは独自のエディタにフォーカスを持つため、カーソルの移動に合わせてフォーカスも移す
+    if (followChange || (hadFocus && !view.dom.contains(document.activeElement))) {
+      view.focus();
+    }
+  };
 }
 
 interface MilkdownEditorProps {
@@ -53,6 +88,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const frontmatterRef = useRef("");
   // エディタに渡した、またはエディタが出力した最後の本文（フロントマターを除く）
   const lastKnownBodyRef = useRef<string | null>(null);
+  // エディタが最後に出力したMarkdown（読み込み直後のシリアライズ結果か、最後に通知した本文）
+  const lastOutputRef = useRef<string | null>(null);
+  // 次の外部更新が、元に戻す・やり直しによるものか
+  const isHistoryUpdateRef = useRef(false);
   const initialValueRef = useRef(normalizeLineEndings(value));
   const readonlyRef = useRef(readonly);
   const themeRef = useRef(theme);
@@ -90,6 +129,8 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       } else if (message.type === "saveImageResult") {
         const result = message as SaveImageResultMessage;
         handleImageUploadResult(result);
+      } else if (message.type === "update") {
+        isHistoryUpdateRef.current = (message as UpdateMessage).reason !== undefined;
       }
     },
     [handleImageUploadResult]
@@ -97,9 +138,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
   // メッセージリスナーを登録
   useEffect(() => {
-    window.addEventListener("message", handleExtensionMessage);
+    // 更新の理由を、useExtensionMessages が更新を反映する前に受け取る必要があるため、キャプチャで登録する
+    window.addEventListener("message", handleExtensionMessage, true);
     return () => {
-      window.removeEventListener("message", handleExtensionMessage);
+      window.removeEventListener("message", handleExtensionMessage, true);
     };
   }, [handleExtensionMessage]);
 
@@ -147,17 +189,33 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       },
     });
 
-    crepe.on((listener) => {
-      listener.markdownUpdated((_, markdown) => {
-        const body = normalizeLineEndings(markdown);
-        lastKnownBodyRef.current = body;
-        onChange(frontmatterRef.current + body);
-      });
+    // 変更は、編集が止まってからMarkdownにして通知する
+    let outputTimer: ReturnType<typeof setTimeout> | undefined;
+    const notifyOutput = () => {
+      clearTimeout(outputTimer);
+      if (outputTimer === undefined) {
+        return;
+      }
+      outputTimer = undefined;
+      const body = normalizeLineEndings(crepe.getMarkdown());
+      if (body === lastOutputRef.current) {
+        return;
+      }
+      lastOutputRef.current = body;
+      lastKnownBodyRef.current = body;
+      onChange(frontmatterRef.current + body);
+    };
+    const docChangePlugin = createDocChangePlugin(() => {
+      clearTimeout(outputTimer);
+      outputTimer = setTimeout(notifyOutput, OUTPUT_DEBOUNCE_MS);
     });
+    let unregisterCollector: (() => void) | undefined;
 
     const initializeEditor = async () => {
       // HTMLサポート: デフォルトのhtmlスキーマを上書き
-      crepe.editor.use(htmlSchema).use(htmlBlockSchema);
+      crepe.editor.use(htmlSchema).use(htmlBlockSchema).use(docChangePlugin);
+      // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
+      await crepe.editor.remove(history);
 
       // remark-stringifyのオプションをカスタマイズ（箇条書きマーカー、改行方式など）
       crepe.editor.config((ctx) => {
@@ -188,10 +246,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
           }
           lastKnownBodyRef.current = latest.body;
         }
+        lastOutputRef.current = normalizeLineEndings(crepe.getMarkdown());
+        unregisterCollector = registerEditorOutputCollector(notifyOutput);
         // 初期コンテンツのシリアライズ結果（ラウンドトリップ後のMarkdown）を、フロントマターを付けて通知
-        onContentLoadedRef.current?.(
-          frontmatterRef.current + normalizeLineEndings(crepe.getMarkdown())
-        );
+        onContentLoadedRef.current?.(frontmatterRef.current + lastOutputRef.current);
       }
     };
 
@@ -201,15 +259,13 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       // 作り直し・破棄の前に、通知が間に合っていない最新の編集内容を取り込む（編集を失わないため）
       if (isEditorReadyRef.current) {
         try {
-          const latestBody = normalizeLineEndings(crepe.getMarkdown());
-          if (latestBody !== lastKnownBodyRef.current) {
-            lastKnownBodyRef.current = latestBody;
-            onChange(frontmatterRef.current + latestBody);
-          }
+          notifyOutput();
         } catch {
           // エディタが既に破棄されている場合は取り込めない
         }
       }
+      clearTimeout(outputTimer);
+      unregisterCollector?.();
       isMounted = false;
       isEditorReadyRef.current = false;
       crepeRef.current = null;
@@ -239,19 +295,19 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       return;
     }
 
+    const caret = isHistoryUpdateRef.current ? "follow-change" : "keep";
+    isHistoryUpdateRef.current = false;
     try {
       const next = splitForEditor(normalizedValue);
       frontmatterRef.current = next.prefix;
       // フロントマターだけが変わった場合は本文を置き換えない（カーソル位置を保つ）
       if (next.body !== lastKnownBodyRef.current) {
-        // flush=true でカーソル位置をリセットして安全に置換
-        crepeRef.current.editor.action(replaceAll(next.body, true));
+        crepeRef.current.editor.action(applyExternalBody(next.body, caret));
         lastKnownBodyRef.current = next.body;
       }
       // 外部から与えた内容の読み込み完了として、フロントマターを付けたシリアライズ結果（ラウンドトリップ後のMarkdown）を通知
-      onContentLoadedRef.current?.(
-        frontmatterRef.current + normalizeLineEndings(crepeRef.current.getMarkdown())
-      );
+      lastOutputRef.current = normalizeLineEndings(crepeRef.current.getMarkdown());
+      onContentLoadedRef.current?.(frontmatterRef.current + lastOutputRef.current);
     } catch (error) {
       console.error("Failed to update editor content:", error);
     }
