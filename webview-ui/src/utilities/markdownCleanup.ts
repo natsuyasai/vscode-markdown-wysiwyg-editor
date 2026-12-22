@@ -1,88 +1,92 @@
-export type LineEnding = "\r\n" | "\n";
+import type { RootContent } from "mdast";
+import {
+  type BlockContainer,
+  isBlockContainer,
+  isEmptyLinePlaceholder,
+  parseMarkdown,
+  sourceRange,
+} from "./markdownAst";
+import { collectBlockRemovals, removeRanges, type TextRange } from "./removeMarkdownBlocks";
 
 /**
- * テキスト中の改行コード（CRLFおよびLF）を指定の改行コードに統一する
- * 空行の圧縮などの正規化は行わず、改行コードの変換のみを行う
+ * エディタが出力したMarkdownから、空の段落を表す単独の `<br />` を取り除く
+ *
+ * Milkdownは、空の段落を失わないように単独の `<br />` として出力する（preset-commonmark の paragraphSchema）。
+ * これは編集中の状態を表すもので文書の内容ではないため、ファイルには残さない。
+ * コード・段落や表の中の `<br>` などは利用者が書いた内容なので、構文木で区別して一切変えない。
+ *
+ * 入力はLF改行前提。出力もLF。
  */
-export function convertLineEndings(text: string, lineEnding: LineEnding): string {
-  return text.replace(/\r\n|\n/g, lineEnding);
+export function cleanupMarkdown(markdown: string): string {
+  if (!/<br/i.test(markdown)) {
+    return markdown;
+  }
+  const root = parseMarkdown(markdown);
+  const ranges = [
+    ...collectBlockRemovals(root, isRemovable),
+    ...collectAbsorbingPlaceholders(root, markdown),
+  ].sort((a, b) => a.start - b.start);
+  if (ranges.length === 0) {
+    return markdown;
+  }
+  // 続きの行がHTMLとして取り込まれていた場合は、取り除いて初めてその中の目印を区別できる
+  return cleanupMarkdown(removeRanges(markdown, ranges));
+}
+
+function isRemovable(block: RootContent, ancestors: BlockContainer[]): boolean {
+  return isEmptyLinePlaceholder(block) && !wouldTurnIntoPrecedingParagraph(block, ancestors);
 }
 
 /**
- * テーブル行かどうかを判定する
- * GFMテーブル行は `|` で始まるか、アライメント行（`| --- |` 等）であること
+ * リスト項目の中で、次の行の内容をHTMLとして取り込んでいる目印の範囲を集める
+ *
+ * 間隔の詰まったリストでは、空の段落のすぐ次の行に入れ子のリストなどが出力される。
+ * 読み直すと空行までが1つのHTMLブロックになるため、目印だけを取り除く。
  */
-function isTableRow(line: string): boolean {
-  const trimmed = line.trimStart();
-  return trimmed.startsWith("|");
-}
-
-/**
- * テーブル行内のクリーンアップを行う
- * テーブル構造を壊さないよう、改行を挿入する変換は行わない
- * - <br>タグはスペースに変換（改行に変換するとテーブルが壊れる）
- * - &nbsp; やノーブレークスペースはスペースに変換
- */
-function cleanupTableRow(line: string): string {
-  return (
-    line
-      // テーブル行内の<br>タグはスペースに変換（改行するとテーブルが壊れる）
-      .replace(/<br\s*\/?>/gi, " ")
-      // HTMLエンティティの&nbsp;を通常のスペースに変換
-      .replace(/&nbsp;/g, " ")
-      // Unicode ノーブレークスペース（\u00A0）を通常のスペースに変換
-      .replace(/\u00A0/g, " ")
-  );
-}
-
-/**
- * 非テーブル行のクリーンアップを行う
- */
-function cleanupNonTableLine(line: string): string {
-  return (
-    line
-      // <br />、<br>、<br/>タグを改行に変換
-      .replace(/<br\s*\/?>/gi, "\n")
-      // HTMLエンティティの&nbsp;を通常のスペースに変換
-      .replace(/&nbsp;/g, " ")
-      // Unicode ノーブレークスペース（\u00A0）を通常のスペースに変換
-      .replace(/\u00A0/g, " ")
-  );
-}
-
-/**
- * WYSIWYGエディタから出力されたMarkdownをクリーンアップする
- * - テーブル行を保護しながらクリーンアップを適用
- * - <br />、<br>タグを改行に変換（テーブル行内ではスペースに変換）
- * - &nbsp; を通常のスペースに変換
- * - Unicode ノーブレークスペース（\u00A0）を通常のスペースに変換
- * - バックスラッシュ改行をtrailing spaces方式に変換
- * - 連続する空行を正規化
- * - 末尾の余分な空行を除去
- * - 改行コードを元ファイルの形式に統一
- */
-export function cleanupMarkdown(text: string, lineEnding: LineEnding): string {
-  // まずCRLFをLFに統一（後続の処理をLFベースで行うため）
-  let normalized = convertLineEndings(text, "\n");
-
-  // 行ごとにテーブル行かどうかを判定し、適切なクリーンアップを適用
-  const lines = normalized.split("\n");
-  const cleanedLines = lines.map((line) => {
-    if (isTableRow(line)) {
-      return cleanupTableRow(line);
+function collectAbsorbingPlaceholders(
+  container: BlockContainer,
+  markdown: string,
+  ancestors: BlockContainer[] = []
+): TextRange[] {
+  const path = [...ancestors, container];
+  return container.children.flatMap((block) => {
+    if (isBlockContainer(block)) {
+      return collectAbsorbingPlaceholders(block, markdown, path);
     }
-    return cleanupNonTableLine(line);
+    if (
+      container.type !== "listItem" ||
+      block.type !== "html" ||
+      !block.value.startsWith("<br />\n") ||
+      wouldTurnIntoPrecedingParagraph(block, path)
+    ) {
+      return [];
+    }
+    const { start } = sourceRange(block);
+    const end = start + "<br />".length;
+    if (container.children[0] === block) {
+      return [{ start, end }];
+    }
+    const nextLineIndent = /^\n[ \t>]*/.exec(markdown.slice(end))?.[0] ?? "";
+    return [{ start, end: end + nextLineIndent.length }];
   });
-  normalized = cleanedLines.join("\n");
+}
 
-  normalized = normalized
-    // バックスラッシュ改行をtrailing spaces（スペース2つ+改行）に変換
-    .replace(/\\\n/g, "  \n")
-    // 3つ以上の連続空行を2つの空行（1つの空行）に正規化
-    .replace(/\n{3,}/g, "\n\n")
-    // 末尾の余分な空行を1つの改行に正規化
-    .replace(/\n{2,}$/, "\n");
-
-  // 改行コードを元ファイルの形式に統一
-  return convertLineEndings(normalized, lineEnding);
+/**
+ * 段落のすぐ次の行にある空のリスト項目（`- a` の下の `  -`）になるか
+ *
+ * 空のリスト項目は段落に割り込めないため、読み直すと直前の段落の続きや見出しの下線になってしまう。
+ */
+function wouldTurnIntoPrecedingParagraph(block: RootContent, ancestors: BlockContainer[]): boolean {
+  const [item, list, outer] = ancestors.toReversed();
+  if (outer === undefined || item.type !== "listItem") {
+    return false;
+  }
+  if (item.children[0] !== block || list.children[0] !== item) {
+    return false;
+  }
+  const listIndex = outer.children.findIndex((child) => child === list);
+  return (
+    listIndex > 0 &&
+    sourceRange(outer.children[listIndex - 1]).endLine + 1 === sourceRange(block).startLine
+  );
 }
