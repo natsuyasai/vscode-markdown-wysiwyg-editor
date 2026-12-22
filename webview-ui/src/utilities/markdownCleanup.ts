@@ -18,7 +18,8 @@ import { collectBlockRemovals, removeRanges, type TextRange } from "./removeMark
  * 入力はLF改行前提。出力もLF。
  */
 export function cleanupMarkdown(markdown: string): string {
-  if (!/<br/i.test(markdown)) {
+  // 目印は必ず行末にある。なければ構文解析を省く
+  if (!/<br\s*\/?\s*>[ \t]*$/im.test(markdown)) {
     return markdown;
   }
   const root = parseMarkdown(markdown);
