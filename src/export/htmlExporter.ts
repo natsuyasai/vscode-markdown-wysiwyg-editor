@@ -92,6 +92,10 @@ export function renderMarkdownToHtml(
         const idAttribute = id ? ` id="${id}"` : "";
         return `<h${String(depth)}${idAttribute}>${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
       },
+      listitem(item: Tokens.ListItem): string {
+        const classAttribute = item.task ? ' class="task-list-item"' : "";
+        return `<li${classAttribute}>${this.parser.parse(item.tokens)}</li>\n`;
+      },
       code({ text, lang }: Tokens.Code): string | false {
         const language = extractLang(lang);
         if (language.toLowerCase() === "mermaid" && mermaidImages) {

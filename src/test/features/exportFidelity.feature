@@ -48,3 +48,13 @@
     ならば HTMLに"--mwe-heading: #ffffff;"が含まれる
     かつ HTMLの印刷時の指定に"--mwe-heading: #24292e;"が含まれる
     かつ HTMLの印刷時の指定に"--mwe-table-header-background: #f6f8fa;"が含まれる
+
+  シナリオ: タスクの項目は中黒なしで出力される
+    前提 次のMarkdown:
+      """
+      - [x] 済
+      - 通常
+      """
+    もし ブログ用HTMLファイルとしてエクスポートする
+    ならば HTMLに"<li class=\"task-list-item\">"が含まれる
+    かつ HTMLに"<li>通常</li>"が含まれる

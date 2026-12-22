@@ -244,7 +244,7 @@ suite("htmlExporter", () => {
       {
         name: "タスクリスト",
         markdown: "- [ ] todo\n- [x] done",
-        html: '<ul>\n<li><input disabled="" type="checkbox"> todo</li>\n<li><input checked="" disabled="" type="checkbox"> done</li>\n</ul>\n',
+        html: '<ul>\n<li class="task-list-item"><input disabled="" type="checkbox"> todo</li>\n<li class="task-list-item"><input checked="" disabled="" type="checkbox"> done</li>\n</ul>\n',
       },
       {
         name: "引用・水平線・生HTML",

@@ -232,20 +232,14 @@ function getStyles(theme: ExportTheme): string {
       margin-top: 0.25em;
     }
 
-    /* Task lists */
-    ul.task-list {
+    /* Task lists: 中黒の代わりにチェックボックスを置く */
+    ul > li.task-list-item {
       list-style-type: none;
-      padding-left: 0;
     }
 
-    .task-list-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5em;
-    }
-
-    .task-list-item input[type="checkbox"] {
-      margin-top: 0.3em;
+    ul > li.task-list-item > input[type="checkbox"],
+    ul > li.task-list-item > p:first-child > input[type="checkbox"] {
+      margin: 0 0.4em 0 -1.4em;
     }
 
     /* Blockquotes */
@@ -308,6 +302,11 @@ function getStyles(theme: ExportTheme): string {
     th, td {
       padding: 6px 13px;
       border: 1px solid var(--mwe-border);
+    }
+
+    /* 配置の指定がない見出しは、編集画面と同じく左寄せにする */
+    th:not([align]) {
+      text-align: left;
     }
 
     th {
@@ -443,20 +442,14 @@ function getElementStyles(theme: ExportTheme): string {
       margin-top: 0.25em;
     }
 
-    /* Task lists */
-    ul.task-list {
+    /* Task lists: 中黒の代わりにチェックボックスを置く */
+    ul > li.task-list-item {
       list-style-type: none;
-      padding-left: 0;
     }
 
-    .task-list-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5em;
-    }
-
-    .task-list-item input[type="checkbox"] {
-      margin-top: 0.3em;
+    ul > li.task-list-item > input[type="checkbox"],
+    ul > li.task-list-item > p:first-child > input[type="checkbox"] {
+      margin: 0 0.4em 0 -1.4em;
     }
 
     /* Blockquotes */
@@ -519,6 +512,11 @@ function getElementStyles(theme: ExportTheme): string {
     th, td {
       padding: 6px 13px;
       border: 1px solid var(--mwe-border);
+    }
+
+    /* 配置の指定がない見出しは、編集画面と同じく左寄せにする */
+    th:not([align]) {
+      text-align: left;
     }
 
     th {
