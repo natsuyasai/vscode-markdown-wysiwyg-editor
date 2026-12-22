@@ -44,3 +44,16 @@ describe("CodeBlock: highlight.jsの出力（特性）", () => {
     expect(select).toHaveValue("foolang");
   });
 });
+
+describe("CodeBlock: 言語の選択肢", () => {
+  it.each(["", "plaintext", "javascript", "foolang"])(
+    '言語 "%s" の選択肢は重複しないこと',
+    (language) => {
+      const { getByRole } = render(<CodeBlock code="x" initialLanguage={language} />);
+
+      const select = getByRole("combobox", { name: "コード言語" }) as HTMLSelectElement;
+      const values = [...select.options].map((option) => option.value);
+      expect(values).toEqual([...new Set(values)]);
+    }
+  );
+});
