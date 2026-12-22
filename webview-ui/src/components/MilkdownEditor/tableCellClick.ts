@@ -1,15 +1,14 @@
-import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, Plugin, PluginKey, type Transaction } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/utils";
 
 const CELL_TYPES = ["table_cell", "table_header"];
 
 function selectsWholeCellContent({ selection }: Transaction): boolean {
-  if (!(selection instanceof NodeSelection)) {
-    return false;
-  }
-  const node = selection.node as Node;
-  return node.isTextblock && CELL_TYPES.includes(selection.$from.parent.type.name);
+  return (
+    selection instanceof NodeSelection &&
+    selection.node.isTextblock &&
+    CELL_TYPES.includes(selection.$from.parent.type.name)
+  );
 }
 
 /**
