@@ -223,4 +223,14 @@ describe("mergeUserEdits", () => {
       expect(edit(original, baseline, "h\\_a", "h2")).toBe("p_a\n# h2\nq_a\n* a\n* b");
     });
   });
+
+  it("エスケープされたURLだけの段落があってもマージできる", () => {
+    // remark-gfmは文字の中のURLもリンクにするが、そのリンクには位置情報がない
+    const original = "https\\://example.com/a\\_b\n\n* a\n";
+    const baseline = "https://example.com/a_b\n\n- a\n";
+    const current = "https://example.com/a_b\n\n- a!\n";
+    expect(mergeUserEdits(original, baseline, current)).toBe(
+      "https\\://example.com/a\\_b\n\n- a!\n"
+    );
+  });
 });
