@@ -3,6 +3,9 @@ import { FC, useEffect, useMemo, useState } from "react";
 
 const PLAINTEXT = "plaintext";
 
+// highlight.jsは "objc" などの別名しか持たないため追加する
+hljs.registerAliases("objective-c", { languageName: "objectivec" });
+
 // highlight.js（commonセット）に登録済みの言語一覧
 const REGISTERED_LANGUAGES = [...hljs.listLanguages()].sort();
 

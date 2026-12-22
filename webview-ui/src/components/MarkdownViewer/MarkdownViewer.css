@@ -422,6 +422,19 @@
   font-family:
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 14px;
+  /* Mermaidの構文エラーは、位置を示す改行と空白を含む */
+  white-space: pre-wrap;
+}
+
+/* 幅の広い数式は、表示領域全体ではなく数式の中で横スクロールさせる */
+.markdown-viewer-math {
+  margin-bottom: 16px;
+  overflow: auto hidden;
+}
+
+.markdown-viewer-math .katex-display {
+  margin: 0;
+  padding: 4px 0;
 }
 
 .markdown-viewer-loading {

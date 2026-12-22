@@ -3,6 +3,7 @@ import { toString } from "mdast-util-to-string";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { remarkPandocMath } from "./remarkPandocMath";
 
 export type HeadingItem = {
   level: number;
@@ -18,8 +19,8 @@ export function generateHeadingId(text: string): string {
     .replace(/-+$/, "");
 }
 
-// アウトライン・Readonly表示・編集モードで同じ解釈になるよう、CommonMark + GFM のパーサを共通で使う
-const markdownParser = unified().use(remarkParse).use(remarkGfm);
+// アウトライン・Readonly表示・編集モードで同じ解釈になるよう、CommonMark + GFM + 数式のパーサを使う
+const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkPandocMath);
 
 /** 見出しノードの表示テキスト。装飾（強調・リンク・コード）は除く。画像の代替テキストは含めない */
 function headingText(node: Heading): string {
