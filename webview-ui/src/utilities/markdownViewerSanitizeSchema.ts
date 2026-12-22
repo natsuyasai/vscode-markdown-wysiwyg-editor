@@ -1,7 +1,8 @@
 import { defaultSchema, type Options } from "rehype-sanitize";
-import { LOCAL_FILE_SCHEME } from "./imagePathConverter";
 
 const VSCODE_WEBVIEW_SCHEME = "vscode-webview";
+/** Windowsの絶対パス（C:/…）はドライブ文字がスキームと判定されるため、1文字のスキームは許可する */
+const DRIVE_LETTERS = [..."abcdefghijklmnopqrstuvwxyz"].flatMap((c) => [c, c.toUpperCase()]);
 
 /**
  * Readonly表示でMarkdown内の生HTMLを無害化するスキーマ
@@ -20,7 +21,7 @@ export const markdownViewerSanitizeSchema: Options = {
   },
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href ?? []), LOCAL_FILE_SCHEME, VSCODE_WEBVIEW_SCHEME],
-    src: [...(defaultSchema.protocols?.src ?? []), LOCAL_FILE_SCHEME, VSCODE_WEBVIEW_SCHEME],
+    href: [...(defaultSchema.protocols?.href ?? []), VSCODE_WEBVIEW_SCHEME, ...DRIVE_LETTERS],
+    src: [...(defaultSchema.protocols?.src ?? []), VSCODE_WEBVIEW_SCHEME],
   },
 };

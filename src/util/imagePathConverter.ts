@@ -3,9 +3,6 @@ import * as path from "path";
 /** パス操作の実装（path.posix / path.win32 など） */
 export type PathApi = typeof path.posix;
 
-// ローカルファイルリンク用のカスタムスキーム（WebView側と同じ値）
-export const LOCAL_FILE_SCHEME = "vscode-local-file";
-
 // 同じファイルを指す別表記（./a.png と a.png など）を区別するためのクエリ名
 const VARIANT_QUERY_NAME = "wysiwyg-variant";
 
@@ -26,8 +23,6 @@ export interface PathConversionEnv {
   pathApi?: PathApi;
 }
 
-type DestinationKind = "image" | "link";
-
 /**
  * 「元の表記」と「表示用のURI」の対応表。
  * WebViewが送り返すテキストには、過去の変換で生成した表示用URIが残りうるため、
@@ -38,9 +33,8 @@ export class DisplayPathRegistry {
   private readonly displayToNotation = new Map<string, string>();
 
   /** 元の表記に対応する表示用URIを登録し、一意な表示用URIを返す */
-  register(kind: DestinationKind, notation: string, baseDisplay: string): string {
-    const key = `${kind}:${notation}`;
-    const existing = this.notationToDisplay.get(key);
+  register(notation: string, baseDisplay: string): string {
+    const existing = this.notationToDisplay.get(notation);
     if (existing !== undefined) {
       return existing;
     }
@@ -50,7 +44,7 @@ export class DisplayPathRegistry {
       candidate = withVariantQuery(baseDisplay, variant);
       variant++;
     }
-    this.notationToDisplay.set(key, candidate);
+    this.notationToDisplay.set(notation, candidate);
     this.displayToNotation.set(candidate, notation);
     return candidate;
   }
@@ -91,7 +85,7 @@ interface Range {
 }
 
 interface Destination {
-  kind: DestinationKind;
+  isImage: boolean;
   /** 宛先トークン（<...> を含む）の開始位置と終了位置 */
   start: number;
   end: number;
@@ -288,7 +282,7 @@ function findDestinations(markdown: string): Destination[] {
       continue;
     }
     destinations.push({
-      kind: match[1] === "!" ? "image" : "link",
+      isImage: match[1] === "!",
       start: range.start,
       end: range.end,
       raw: markdown.slice(range.start, range.end),
@@ -339,7 +333,10 @@ function safeDecode(value: string): string | undefined {
 }
 
 /** 宛先の表記から、存在するファイルの絶対パスを求める */
-function resolveExistingPath(target: string, env: PathConversionEnv): string | undefined {
+export function resolveExistingPath(
+  target: string,
+  env: Pick<PathConversionEnv, "documentDir" | "exists" | "pathApi">
+): string | undefined {
   const pathApi = env.pathApi ?? path;
   const candidates = [target];
   const decoded = safeDecode(target);
@@ -368,7 +365,7 @@ export function isWithinRoots(
 }
 
 /**
- * Markdown内のローカル画像を表示用のURIに、ローカルファイルへのリンクをカスタムスキームURIに変換する。
+ * Markdown内のローカル画像を表示用のURIに変換する。リンクは書かれた表記のままにする（開くときに解決する）。
  * - コードブロック・インラインコード・フロントマターの中は変換しない
  * - 画像は、読み込みを許可したディレクトリの中にあるものだけを変換する（外の画像は表記をそのまま残す）
  * - 変換した宛先は registry に登録し、restorePathsFromDisplay で元の表記へ正確に戻せるようにする
@@ -381,31 +378,15 @@ export function convertPathsForDisplay(
   const pathApi = env.pathApi ?? path;
   return replaceDestinations(markdown, (destination) => {
     const value = unescapeBackslashes(unwrapAngle(destination.raw));
-    if (value.startsWith("#") || hasScheme(value)) {
+    if (!destination.isImage || value.startsWith("#") || hasScheme(value)) {
       return undefined;
     }
-    if (destination.kind === "image") {
-      const absolutePath = resolveExistingPath(value, env);
-      if (!absolutePath || !isWithinRoots(absolutePath, env.allowedRoots, pathApi)) {
-        return undefined;
-      }
-      const display = encodeParentheses(env.toWebviewUri(absolutePath));
-      return registry.register("image", destination.raw, display);
-    }
-    const hashIndex = value.indexOf("#");
-    const filePart = hashIndex === -1 ? value : value.slice(0, hashIndex);
-    const anchor = hashIndex === -1 ? "" : value.slice(hashIndex);
-    if (!filePart) {
+    const absolutePath = resolveExistingPath(value, env);
+    if (!absolutePath || !isWithinRoots(absolutePath, env.allowedRoots, pathApi)) {
       return undefined;
     }
-    const absolutePath = resolveExistingPath(filePart, env);
-    if (!absolutePath) {
-      return undefined;
-    }
-    const display = encodeParentheses(
-      `${LOCAL_FILE_SCHEME}:${encodeURIComponent(absolutePath)}${anchor}`
-    );
-    return registry.register("link", destination.raw, display);
+    const display = encodeParentheses(env.toWebviewUri(absolutePath));
+    return registry.register(destination.raw, display);
   });
 }
 
@@ -422,23 +403,8 @@ function toRelativePath(absolutePath: string, env: PathConversionEnv): string {
   return relative || ".";
 }
 
-function restoreLocalFileUri(value: string, env: PathConversionEnv): string | undefined {
-  const body = stripVariantQuery(value.slice(LOCAL_FILE_SCHEME.length + 1));
-  const hashIndex = body.indexOf("#");
-  const encodedPath = hashIndex === -1 ? body : body.slice(0, hashIndex);
-  const anchor = hashIndex === -1 ? "" : body.slice(hashIndex);
-  const absolutePath = safeDecode(encodedPath);
-  if (absolutePath === undefined) {
-    return undefined;
-  }
-  return formatNotation(toRelativePath(absolutePath, env) + anchor);
-}
-
 /** 登録されていない表示用URI（アップロードした画像など）を、文書からの相対パスへ復元する */
 function restoreUnregistered(value: string, env: PathConversionEnv): string | undefined {
-  if (value.startsWith(`${LOCAL_FILE_SCHEME}:`)) {
-    return restoreLocalFileUri(value, env);
-  }
   const pathApi = env.pathApi ?? path;
   for (const root of [env.documentDir, ...env.allowedRoots]) {
     const base = encodeParentheses(env.toWebviewUri(root)).replace(/\/?$/, "/");

@@ -5,9 +5,10 @@ import App from "@/App";
 import { sendInit, toggleMode, waitForEditorReady } from "@/App.testUtils";
 
 /**
- * プレビュー(読み取りモード)内のリンククリック処理(`useLinkHandler`)に関する統合テスト。
+ * リンククリック処理(`useLinkHandler`)に関する統合テスト。
  * - アンカーリンク(`#見出し`)クリック時: 対象見出しへ scrollIntoView する(VSCode通信なし)。
- * - カスタムスキームリンク(`vscode-local-file:`)クリック時: openFile メッセージを送信する。
+ * - ローカルファイルへのリンククリック時: openFile メッセージを送信する。
+ * - 編集モードでは、Ctrl（macOSはCmd）+クリックのときだけ開く。
  *
  * vscode.postMessage は acquireVsCodeApi が存在しない環境(Storybookのブラウザテスト含む)では
  * console.log にフォールバックする(`webview-ui/src/utilities/vscode.ts` 参照)。
@@ -162,8 +163,8 @@ export const AnchorLinkScrollsToJapaneseHeading: Story = {
   },
 };
 
-export const CustomSchemeLinkSendsOpenFileMessage: Story = {
-  name: "カスタムスキームリンククリックでopenFileメッセージを送信する",
+export const LocalLinkSendsOpenFileMessage: Story = {
+  name: "ローカルファイルへのリンククリックでopenFileメッセージを送信する",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const logSpy = spyOn(console, "log");
@@ -173,14 +174,13 @@ export const CustomSchemeLinkSendsOpenFileMessage: Story = {
       await waitForEditorReady(canvasElement);
       await toggleMode(canvasElement);
 
-      // vscode-local-file: スキームのリンクは MarkdownViewer の customUrlTransform により
-      // サニタイズされずそのまま href として出力される。パスはURLエンコードされている。
+      // ローカルファイルへのリンクは、書かれた表記のまま href になり、解決は拡張機能が行う
       const markdown = [
         "# LinkHandler結合テスト",
         "",
         "別ファイルへのリンクを含みます。",
         "",
-        "[別ファイルを開く](vscode-local-file:%2Fworkspace%2Fdocs%2Fother.md#section1)",
+        "[別ファイルを開く](docs/other.md#section1)",
         "",
       ].join("\n");
       sendInit(markdown);
@@ -192,15 +192,48 @@ export const CustomSchemeLinkSendsOpenFileMessage: Story = {
         { timeout: 5000 }
       );
 
-      // カスタムスキームリンクをクリックすると openFile メッセージ(console.logへフォールバック)が送られる
+      // ローカルファイルへのリンクをクリックすると openFile メッセージ(console.logへフォールバック)が送られる
       await userEvent.click(canvas.getByRole("link", { name: "別ファイルを開く" }));
 
       await waitFor(async () => {
         const message = findOpenFileMessage(logSpy.mock.calls);
         await expect(message).toBeDefined();
-        // parseLocalFileUri により filePath はURLデコードされ、anchor は `#` 付きで抽出される
-        await expect(message?.payload.filePath).toBe("/workspace/docs/other.md");
+        await expect(message?.payload.filePath).toBe("docs/other.md");
         await expect(message?.payload.anchor).toBe("#section1");
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+  },
+};
+
+export const EditModeLinkOpensOnlyWithModifier: Story = {
+  name: "編集モードのリンクは修飾キー付きのクリックで開く",
+  play: async ({ canvasElement }) => {
+    const logSpy = spyOn(console, "log");
+
+    try {
+      await waitForEditorReady(canvasElement);
+      sendInit("[別ファイルを開く](docs/other.md)\n");
+      const link = await waitFor(async () => {
+        const element = canvasElement.querySelector<HTMLAnchorElement>(".ProseMirror a");
+        await expect(element).toHaveAttribute("href", "docs/other.md");
+        return element!;
+      });
+
+      await userEvent.click(link);
+      await expect(findOpenFileMessage(logSpy.mock.calls)).toBeUndefined();
+
+      const user = userEvent.setup();
+      const modifier = /Mac/.test(navigator.userAgent) ? "Meta" : "Control";
+      await user.keyboard(`{${modifier}>}`);
+      await user.click(link);
+      await user.keyboard(`{/${modifier}}`);
+
+      await waitFor(async () => {
+        await expect(findOpenFileMessage(logSpy.mock.calls)?.payload.filePath).toBe(
+          "docs/other.md"
+        );
       });
     } finally {
       logSpy.mockRestore();

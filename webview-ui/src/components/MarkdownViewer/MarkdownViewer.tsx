@@ -8,7 +8,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { SVG_COLOR_REPLACEMENTS, type ThemeKind } from "../../constants/themeColors";
 import { extractHeadings } from "../../utilities/extractHeadings";
-import { LOCAL_FILE_SCHEME } from "../../utilities/imagePathConverter";
+import { isDrivePath } from "../../utilities/linkTarget";
 import { markdownViewerSanitizeSchema } from "../../utilities/markdownViewerSanitizeSchema";
 import { initializeMermaid } from "../../utilities/mermaidInitializer";
 import { parseFrontmatter } from "../../utilities/parseFrontmatter";
@@ -25,8 +25,6 @@ import { CodeBlock } from "./CodeBlock";
 import { FrontmatterTable } from "./FrontmatterTable";
 import "./MarkdownViewer.css";
 
-// 許可するURLスキーム（デフォルト + VSCode拡張機能用）
-const ALLOWED_SCHEMES = [`${LOCAL_FILE_SCHEME}:`, "vscode-webview:"];
 
 interface MarkdownViewerProps {
   value: string;
@@ -153,13 +151,11 @@ const PlantUmlDiagram: FC<{ code: string }> = ({ code }) => {
 
 /**
  * URLスキームの許可判定を含むカスタムurlTransform
- * デフォルトのurlTransformに加えて、vscode-local-file:とvscode-webview:スキームを許可
+ * デフォルトのurlTransformに加えて、vscode-webview:スキームと、リンクのドライブ文字で始まるパスを許可
  */
-function customUrlTransform(url: string): string {
-  for (const scheme of ALLOWED_SCHEMES) {
-    if (url.startsWith(scheme)) {
-      return url;
-    }
+function customUrlTransform(url: string, key: string): string {
+  if (url.startsWith("vscode-webview:") || (key === "href" && isDrivePath(url))) {
+    return url;
   }
   return defaultUrlTransform(url);
 }

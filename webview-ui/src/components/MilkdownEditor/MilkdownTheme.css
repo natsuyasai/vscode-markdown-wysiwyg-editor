@@ -394,3 +394,32 @@
 [data-theme="dark"] .milkdown .milkdown-code-block::-webkit-scrollbar-corner {
   background-color: #1e1e1e;
 }
+
+/* リンクの操作の案内 */
+.milkdown .ProseMirror a:hover {
+  position: relative;
+}
+
+.milkdown .ProseMirror a:hover::after {
+  content: "Ctrl+クリックで開く";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 10;
+  padding: 2px 6px;
+  border: 1px solid var(--crepe-color-outline);
+  border-radius: 4px;
+  background: var(--crepe-color-surface);
+  color: var(--crepe-color-on-surface);
+  font-size: 12px;
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:root[data-link-modifier="meta"] .milkdown .ProseMirror a:hover::after {
+  content: "Cmd+クリックで開く";
+}

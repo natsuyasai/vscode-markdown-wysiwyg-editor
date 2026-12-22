@@ -6,7 +6,6 @@ import * as vscode from "vscode";
 import {
   convertPathsForDisplay,
   DisplayPathRegistry,
-  LOCAL_FILE_SCHEME,
   type PathConversionEnv,
 } from "../../../../util/imagePathConverter";
 import { computeImageRoots, computeLocalResourceRoots } from "../../../../util/localResourceRoots";
@@ -66,21 +65,6 @@ Then(
     const match = new RegExp(`!\\[${escapeRegExp(alt)}\\]\\(([^)\\s]+)`).exec(text);
     assert.ok(match, `画像"${alt}"が見つかりません:\n${text}`);
     assert.strictEqual(match[1], expectedDisplayUri(env, fixturePath(this, relativePath)));
-  }
-);
-
-Then(
-  "表示用に変換した内容のリンク{string}は、ファイル{string}を指すローカルファイル用のURIでtitle{string}を持つ",
-  function (this: PathDisplayWorld, text: string, relativePath: string, title: string) {
-    const { text: display } = displayed(this);
-    const match = new RegExp(
-      `\\[${escapeRegExp(text)}\\]\\((\\S+) "${escapeRegExp(title)}"\\)`
-    ).exec(display);
-    assert.ok(match, `title付きのリンク"${text}"が見つかりません:\n${display}`);
-    const expected = `${LOCAL_FILE_SCHEME}:${encodeURIComponent(fixturePath(this, relativePath))}`
-      .replace(/\(/g, "%28")
-      .replace(/\)/g, "%29");
-    assert.strictEqual(match[1], expected);
   }
 );
 
