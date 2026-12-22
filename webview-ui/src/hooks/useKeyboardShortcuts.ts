@@ -16,12 +16,15 @@ interface UseKeyboardShortcutsOptions {
   shortcuts: KeyboardShortcut[];
   element?: HTMLElement | null;
   enabled?: boolean;
+  /** 他のリスナーより先に処理する（stopPropagation と合わせると、VS Codeへのキーの転送も止まる） */
+  capture?: boolean;
 }
 
 export function useKeyboardShortcuts({
   shortcuts,
   element = null,
   enabled = true,
+  capture = false,
 }: UseKeyboardShortcutsOptions): void {
   // 最新のshortcutsをrefで保持し、リスナーを張り替えずに最新のhandlerクロージャを参照する
   // （毎レンダーの再購読をやめ、再購読前に古いクロージャが登録される一瞬の窓をなくす）
@@ -61,12 +64,12 @@ export function useKeyboardShortcuts({
       }
     };
 
-    targetElement.addEventListener("keydown", handleKeyDown);
+    targetElement.addEventListener("keydown", handleKeyDown, capture);
 
     return () => {
-      targetElement.removeEventListener("keydown", handleKeyDown);
+      targetElement.removeEventListener("keydown", handleKeyDown, capture);
     };
-  }, [element, enabled]);
+  }, [element, enabled, capture]);
 }
 
 function isMatchingShortcut(event: KeyboardEvent, shortcut: KeyboardShortcut): boolean {
