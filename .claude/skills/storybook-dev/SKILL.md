@@ -12,7 +12,7 @@ arg: "開発対象のコンポーネント名や機能の説明"
 
 ## コンポーネントの構成
 
-`webview-ui/src/components/<Name>/` に、本体の `<Name>.tsx`、`<Name>.module.scss`、`<Name>.stories.tsx`、公開する値と型を再エクスポートする `index.ts` を置く。Storyで検証しにくいロジックがあれば `<Name>.spec.tsx` も作る。構成は `ContextMenu` を参考にする。
+`webview-ui/src/components/<Name>/` に、本体の `<Name>.tsx`、`<Name>.module.scss`、`<Name>.stories.tsx`、公開する値と型を再エクスポートする `index.ts` を置く。Storyで検証しにくいロジックがあれば `<Name>.spec.tsx` も作る。構成は `EditorToolbar` を参考にする。
 
 ## Storyの規約
 
@@ -29,4 +29,4 @@ arg: "開発対象のコンポーネント名や機能の説明"
   ],
   ```
 
-- 参考: `webview-ui/src/components/ContextMenu/ContextMenu.stories.tsx`（play function・テーマ）、`webview-ui/src/App.*.stories.tsx`（画面結合）
+- 参考: `webview-ui/src/components/EditorToolbar/EditorToolbar.stories.tsx`（play function・テーマ）、`webview-ui/src/App.*.stories.tsx`（画面結合）

@@ -1,6 +1,6 @@
-import type { ThemeSetting } from "@message/messageTypeToExtention";
+import type { ExportFormat, ThemeSetting } from "@message/messageTypeToExtention";
 import type { Message, SaveImageResultMessage, ThemeKind } from "@message/messageTypeToWebview";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 /**
  * App統合テスト（play function）で共通利用するユーティリティ。
@@ -45,6 +45,11 @@ export function sendDocumentInfo(dirPath: string, baseUri: string): void {
 /** 画像保存結果メッセージ（拡張機能側での画像保存完了通知） */
 export function sendSaveImageResult(payload: SaveImageResultMessage["payload"]): void {
   emitExtensionMessage({ type: "saveImageResult", payload });
+}
+
+/** エクスポートの要求メッセージ（コマンドや右クリックメニューからの実行） */
+export function sendRequestExport(format: ExportFormat): void {
+  emitExtensionMessage({ type: "requestExport", payload: format });
 }
 
 // ===== サンプルMarkdown =====
@@ -165,15 +170,6 @@ export async function selectTheme(canvasElement: HTMLElement, theme: ThemeSettin
 export function getAppRootTheme(canvasElement: HTMLElement): string | null {
   const header = canvasElement.querySelector("header");
   return header?.parentElement?.getAttribute("data-theme") ?? null;
-}
-
-/** コンテンツ領域(main)で右クリックしてコンテキストメニューを開く */
-export async function openContextMenu(canvasElement: HTMLElement): Promise<void> {
-  const main = canvasElement.querySelector("main");
-  if (!main) {
-    throw new Error("main要素が見つかりません");
-  }
-  await fireEvent.contextMenu(main);
 }
 
 /** MilkdownEditor(編集モード)の初期化完了を待つ */

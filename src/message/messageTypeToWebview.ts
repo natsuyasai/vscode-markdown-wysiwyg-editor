@@ -1,3 +1,5 @@
+import type { ExportFormat } from "./messageTypeToExtention";
+
 export type MessageType =
   | "update"
   | "updateTheme"
@@ -5,7 +7,9 @@ export type MessageType =
   | "saveImageResult"
   | "documentInfo"
   | "plantUmlResult"
-  | "exportResult";
+  | "exportResult"
+  | "requestExport"
+  | "requestFlush";
 
 export type ThemeKind = "light" | "dark";
 export type ThemeSetting = "auto" | "light" | "dark";
@@ -68,4 +72,16 @@ export interface ExportResultMessage extends Message {
     message: string;
     filePath?: string;
   };
+}
+
+/** コマンドからのエクスポート要求（WebViewが図を画像化し、同じ種別のメッセージを返す） */
+export interface RequestExportMessage extends Message {
+  type: "requestExport";
+  payload: ExportFormat;
+}
+
+/** 未反映の編集を送る要求（WebViewは update を送った後に、同じ requestId の flushed を返す） */
+export interface RequestFlushMessage extends Message {
+  type: "requestFlush";
+  payload: { requestId: string };
 }

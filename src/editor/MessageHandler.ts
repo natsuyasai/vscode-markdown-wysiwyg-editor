@@ -12,6 +12,7 @@ import {
   ExportHtmlMessage,
   ExportDiagramImages,
   ExportPdfMessage,
+  FlushedMessage,
   OpenFileMessage,
   RenderPlantUmlMessage,
   SaveImageMessage,
@@ -55,6 +56,8 @@ export interface MessageHandlerContext {
   sendDocumentInfo: () => void;
   sendSettings: () => void;
   getThemeKind: () => ThemeKind;
+  /** WebViewが未反映の編集を送り終えたことを、要求元へ知らせる */
+  completeFlush?: (requestId: string) => void;
   /** エクスポートで使う VS Code の操作（省略時は VS Code 本体の操作） */
   exportOperations?: ExportOperations;
 }
@@ -140,6 +143,10 @@ export async function handleMessage(
         context.getThemeKind,
         exportOperations
       );
+      return;
+
+    case "flushed":
+      context.completeFlush?.((message as FlushedMessage).payload.requestId);
       return;
   }
 }
