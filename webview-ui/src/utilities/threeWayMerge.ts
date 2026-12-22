@@ -245,7 +245,7 @@ function expandToWholeBlocks(edits: EditHunk[], pairs: BlockPair[]): EditHunk[] 
  * baseline→currentの差分（＝ユーザーの実編集）のみをoriginalに適用する3-wayマージを行う
  *
  * WYSIWYGエディタはMarkdown全文を再シリアライズするため、baseline/currentでは
- * 未編集行まで正規化されている（`*`箇条書き→`-`、`_強調_`→`*強調*` 等）。
+ * 未編集行まで正規化されている（表の列幅、Setext見出し→`#`、`~~~`→バッククォートのフェンス等）。
  * 本関数は行単位で以下のようにマージする:
  * - baseline→currentで変わった箇所（ユーザー編集）はcurrentの内容を採用する
  * - それ以外の行は正規化前のoriginalの行をそのまま保全する
