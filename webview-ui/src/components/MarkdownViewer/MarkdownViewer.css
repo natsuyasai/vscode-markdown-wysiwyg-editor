@@ -163,7 +163,6 @@
 .markdown-viewer h6 {
   font-weight: 400;
   padding: 2px 0;
-  word-break: break-all;
 }
 
 .markdown-viewer h1 {
@@ -265,6 +264,11 @@
   position: relative;
 }
 
+/* 言語セレクタが1行目に重ならないよう、上に置き場所を確保する */
+.markdown-viewer .markdown-viewer-code-block pre {
+  padding-top: 34px;
+}
+
 .markdown-viewer-code-language {
   position: absolute;
   top: 6px;
@@ -359,6 +363,8 @@
    ======================================== */
 
 .markdown-viewer table {
+  /* 折り返せない長い語は、表示領域全体ではなく表の中で横スクロールさせる */
+  display: block;
   border-spacing: 0;
   border-collapse: collapse;
   margin-top: 0;
@@ -434,9 +440,15 @@
   margin-right: 0.5em;
 }
 
-.markdown-viewer ul.contains-task-list {
+/* 通常項目と混在するリストもあるので、・を消すのはタスク項目だけにする */
+.markdown-viewer li.task-list-item {
   list-style-type: none;
-  padding-left: 1em;
+}
+
+/* チェックボックスを・の位置に置き、本文の開始位置を通常項目と揃える */
+.markdown-viewer li.task-list-item > input[type="checkbox"],
+.markdown-viewer li.task-list-item > p:first-child > input[type="checkbox"] {
+  margin-left: -1.5em;
 }
 
 /* ========================================

@@ -141,3 +141,54 @@ export const DarkTheme: Story = {
     });
   },
 };
+
+/** VS Codeのテーマがエディタのテーマと逆の状態を、VS Codeの色変数で再現する */
+const mismatchedVsCodeTheme = (theme: "light" | "dark"): Story["decorators"] => [
+  (Story) => (
+    <div
+      data-theme={theme}
+      style={
+        {
+          "--vscode-editor-background": theme === "dark" ? "#ffffff" : "#1f1f1f",
+          "--vscode-foreground": theme === "dark" ? "#3b3b3b" : "#cccccc",
+        } as React.CSSProperties
+      }
+    >
+      <Story />
+    </div>
+  ),
+];
+
+const assertToolbarColors =
+  (background: string, foreground: string): Story["play"] =>
+  async ({ canvasElement }) => {
+    const label = within(canvasElement).getByText("Theme:");
+    const toolbar = label.closest("label")?.parentElement as HTMLElement;
+
+    await expect(getComputedStyle(toolbar).backgroundColor).toBe(background);
+    await expect(getComputedStyle(label).color).toBe(foreground);
+  };
+
+export const DarkEditorOnLightVsCode: Story = {
+  args: {
+    readonly: false,
+    onReadonlyChange: fn(),
+    themeSetting: "dark",
+    onThemeSettingChange: fn(),
+  },
+  name: "VS Codeがライトでもエディタのダークに揃う",
+  decorators: mismatchedVsCodeTheme("dark"),
+  play: assertToolbarColors("rgb(26, 26, 26)", "rgb(209, 209, 209)"),
+};
+
+export const LightEditorOnDarkVsCode: Story = {
+  args: {
+    readonly: false,
+    onReadonlyChange: fn(),
+    themeSetting: "light",
+    onThemeSettingChange: fn(),
+  },
+  name: "VS Codeがダークでもエディタのライトに揃う",
+  decorators: mismatchedVsCodeTheme("light"),
+  play: assertToolbarColors("rgb(255, 255, 255)", "rgb(28, 28, 28)"),
+};

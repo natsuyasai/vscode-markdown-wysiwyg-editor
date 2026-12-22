@@ -4,13 +4,16 @@ const RASTER_SCALE = 2;
 /** SVGサイズが取得できない場合のフォールバック幅・高さ */
 const FALLBACK_SIZE = { width: 800, height: 600 } as const;
 
+/** ルートの<svg>の開始タグ。内側の要素の属性を図の大きさと取り違えないために使う */
+const ROOT_TAG_REGEX = /<svg\b[^>]*>/;
+
 /**
- * SVG文字列からwidth/height属性、無ければviewBox属性からサイズを決定する。
+ * ルートの<svg>のwidth/height属性（px指定）、無ければviewBox属性からサイズを決定する。
  * どちらも取得できない場合はフォールバック値を返す。
  */
-function extractSvgSize(svg: string): { width: number; height: number } {
-  const widthMatch = /width="([\d.]+)(?:px)?"/.exec(svg);
-  const heightMatch = /height="([\d.]+)(?:px)?"/.exec(svg);
+function extractSvgSize(rootTag: string): { width: number; height: number } {
+  const widthMatch = /\swidth="([\d.]+)(?:px)?"/.exec(rootTag);
+  const heightMatch = /\sheight="([\d.]+)(?:px)?"/.exec(rootTag);
   if (widthMatch && heightMatch) {
     const width = Number.parseFloat(widthMatch[1]);
     const height = Number.parseFloat(heightMatch[1]);
@@ -19,7 +22,7 @@ function extractSvgSize(svg: string): { width: number; height: number } {
     }
   }
 
-  const viewBoxMatch = /viewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/.exec(svg);
+  const viewBoxMatch = /\sviewBox="[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/.exec(rootTag);
   if (viewBoxMatch) {
     const width = Number.parseFloat(viewBoxMatch[1]);
     const height = Number.parseFloat(viewBoxMatch[2]);
@@ -29,6 +32,18 @@ function extractSvgSize(svg: string): { width: number; height: number } {
   }
 
   return { ...FALLBACK_SIZE };
+}
+
+/**
+ * ルートの<svg>のwidth/heightを、描画する大きさにする。
+ * Mermaidの図はwidth="100%"でheightがなく、そのまま画像として読み込むと大きさが定まらないため。
+ */
+function withRootSize(svg: string, width: number, height: number): string {
+  return svg.replace(ROOT_TAG_REGEX, (rootTag) =>
+    rootTag
+      .replace(/\s(?:width|height)="[^"]*"/g, "")
+      .replace(/^<svg/, `<svg width="${width}" height="${height}"`)
+  );
 }
 
 /** SVG文字列をdata URI（base64）に変換する */
@@ -53,8 +68,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
  */
 export async function rasterizeSvgToPng(svg: string): Promise<string | null> {
   try {
-    const { width, height } = extractSvgSize(svg);
-    const image = await loadImage(svgToDataUri(svg));
+    const { width, height } = extractSvgSize(ROOT_TAG_REGEX.exec(svg)?.[0] ?? "");
+    const image = await loadImage(svgToDataUri(withRootSize(svg, width, height)));
 
     const canvas = document.createElement("canvas");
     canvas.width = width * RASTER_SCALE;

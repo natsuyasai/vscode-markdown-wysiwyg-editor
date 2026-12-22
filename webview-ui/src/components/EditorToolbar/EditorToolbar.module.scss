@@ -1,11 +1,34 @@
+// 配色はVS Codeではなくエディタのテーマ（data-theme）に揃える
 .toolbar {
+  --toolbar-background: #ffffff;
+  --toolbar-foreground: #1c1c1c;
+  --toolbar-border: #e0e0e0;
+  --toolbar-control-background: #f0f0f0;
+  --toolbar-control-hover: #e0e0e0;
+  --toolbar-active-background: #0066cc;
+  --toolbar-active-hover: #004c99;
+
+  color-scheme: light;
+  color: var(--toolbar-foreground);
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background-color: var(--vscode-editor-background, #fff);
-  border-bottom: 1px solid var(--vscode-editorWidget-border, #e0e0e0);
+  background-color: var(--toolbar-background);
+  border-bottom: 1px solid var(--toolbar-border);
   flex-shrink: 0;
+}
+
+:global([data-theme="dark"]) .toolbar {
+  --toolbar-background: #1a1a1a;
+  --toolbar-foreground: #d1d1d1;
+  --toolbar-border: #3c3c3c;
+  --toolbar-control-background: #2d2d2d;
+  --toolbar-control-hover: #3a3a3a;
+  --toolbar-active-background: #264f78;
+  --toolbar-active-hover: #32679c;
+
+  color-scheme: dark;
 }
 
 .toolbarButton {
@@ -13,24 +36,24 @@
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
+  border: 1px solid transparent;
   border-radius: 4px;
-  background-color: var(--vscode-button-secondaryBackground, #f0f0f0);
-  color: var(--vscode-button-secondaryForeground, #333);
+  background-color: var(--toolbar-control-background);
+  color: var(--toolbar-foreground);
   cursor: pointer;
   font-size: 12px;
   transition: background-color 0.15s;
 
   &:hover {
-    background-color: var(--vscode-button-secondaryHoverBackground, #e0e0e0);
+    background-color: var(--toolbar-control-hover);
   }
 
   &.active {
-    background-color: var(--vscode-button-background, #007acc);
-    color: var(--vscode-button-foreground, #fff);
+    background-color: var(--toolbar-active-background);
+    color: #ffffff;
 
     &:hover {
-      background-color: var(--vscode-button-hoverBackground, #0062a3);
+      background-color: var(--toolbar-active-hover);
     }
   }
 }
@@ -46,7 +69,7 @@
 .separator {
   width: 1px;
   height: 20px;
-  background-color: var(--vscode-editorWidget-border, #e0e0e0);
+  background-color: var(--toolbar-border);
   margin: 0 4px;
 }
 
@@ -58,20 +81,20 @@
 }
 
 .themeLabel {
-  color: var(--vscode-foreground, #333);
+  color: var(--toolbar-foreground);
 }
 
 .themeSelect {
   padding: 3px 8px;
-  border: 1px solid var(--vscode-dropdown-border, #ccc);
+  border: 1px solid var(--toolbar-border);
   border-radius: 4px;
-  background-color: var(--vscode-dropdown-background, #fff);
-  color: var(--vscode-dropdown-foreground, #333);
+  background-color: var(--toolbar-control-background);
+  color: var(--toolbar-foreground);
   font-size: 12px;
   cursor: pointer;
 
   &:focus {
-    outline: 1px solid var(--vscode-focusBorder, #007acc);
+    outline: 1px solid var(--toolbar-active-background);
     outline-offset: -1px;
   }
 }

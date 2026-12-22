@@ -139,6 +139,19 @@ describe("renderMermaidToPng", () => {
     expect(result).toBeNull();
   });
 
+  // ガントチャートは描画先の幅に合わせて描くため、幅がないと目盛りが重なる
+  it("描画先の一時コンテナに本文の幅を指定する", async () => {
+    let width: string | undefined;
+    renderMock.mockImplementation((_id, _text, container) => {
+      width = (container as HTMLElement).style.width;
+      return Promise.resolve({ svg: '<svg width="100" height="50"></svg>' });
+    });
+
+    await renderMermaidToPng("gantt", "light");
+
+    expect(width).toBe("980px");
+  });
+
   it("成功時、一時コンテナがDOMに残らない", async () => {
     renderMock.mockResolvedValue({ svg: '<svg width="100" height="50"></svg>' });
 

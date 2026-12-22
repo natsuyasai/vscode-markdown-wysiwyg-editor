@@ -24,7 +24,7 @@ export function buildWebviewHtml(options: WebviewHtmlOptions): string {
         <head>
           <meta charset="UTF-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src ${cspSource}; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${cspSource} data: blob: file: https:;">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src ${cspSource} data:; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${cspSource} data: blob: file: https:;">
           <link rel="stylesheet" type="text/css" href="${stylesUri}" />
           <title>${WEBVIEW_TITLE}</title>
         </head>

@@ -5,6 +5,9 @@ import { rasterizeSvgToPng } from "@/utilities/svgToPng";
 
 let containerSeq = 0;
 
+/** 描画先の幅。エクスポートしたHTMLの本文の最大幅に合わせる（ガントチャートはこの幅で描かれる） */
+const RENDER_WIDTH = "980px";
+
 /**
  * MermaidのコードをテーマcolorでレンダリングしPNGのdata URIに変換する。
  *
@@ -23,7 +26,7 @@ export async function renderMermaidToPng(code: string, theme: ThemeKind): Promis
   const id = `mermaid-export-${Date.now()}-${containerSeq++}`;
   const tempContainer = document.createElement("div");
   tempContainer.id = `mermaid-container-${id}`;
-  tempContainer.style.cssText = "position: absolute; left: -9999px; visibility: hidden;";
+  tempContainer.style.cssText = `position: absolute; left: -9999px; visibility: hidden; width: ${RENDER_WIDTH};`;
   document.body.appendChild(tempContainer);
 
   try {

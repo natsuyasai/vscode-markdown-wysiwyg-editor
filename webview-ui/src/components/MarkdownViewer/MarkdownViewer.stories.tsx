@@ -481,3 +481,55 @@ export const FrontmatterDark: Story = {
   render: () => <MarkdownViewerWrapper value={frontmatterMarkdown} theme="dark" />,
   name: "YAMLフロントマター - Dark",
 };
+
+export const MixedTaskList: Story = {
+  args: {
+    value: "- [ ] todo\n- item\n  - nested\n",
+    theme: "light",
+  },
+  name: "タスク項目と通常項目が混在するリスト",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const item = await canvas.findByText("item");
+
+    await expect(getComputedStyle(item.closest("li") as HTMLElement).listStyleType).toBe("disc");
+    const task = canvas.getByRole("checkbox").closest("li") as HTMLElement;
+    await expect(getComputedStyle(task).listStyleType).toBe("none");
+  },
+};
+
+export const LanguageSelectorDoesNotCoverCode: Story = {
+  args: {
+    value: "```bash\ndocker run\n```\n",
+    theme: "light",
+  },
+  name: "言語セレクタがコードの1行目に重ならない",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const select = await canvas.findByRole("combobox", { name: "コード言語" });
+    const code = canvasElement.querySelector("pre code") as HTMLElement;
+
+    await expect(code.getClientRects()[0].top).toBeGreaterThanOrEqual(
+      select.getBoundingClientRect().bottom
+    );
+  },
+};
+
+export const LongContentDoesNotOverflow: Story = {
+  args: {
+    value: [
+      `https://example.com/${"abcdefgh".repeat(60)}`,
+      "これは長い日本語の文章です。".repeat(30),
+      `| a | b |\n| - | - |\n| ${"z".repeat(400)} | 1 |`,
+      `| url |\n| - |\n| https://example.com/${"abcdefgh".repeat(60)} |`,
+    ].join("\n\n"),
+    theme: "light",
+  },
+  name: "長いURLや日本語、表があっても表示領域は横にはみ出さない",
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole("table");
+    const viewer = canvasElement.querySelector(".markdown-viewer") as HTMLElement;
+
+    await expect(viewer.scrollWidth).toBeLessThanOrEqual(viewer.clientWidth);
+  },
+};
