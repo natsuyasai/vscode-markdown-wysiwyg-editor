@@ -62,6 +62,6 @@ export const InitialRender: Story = {
     await expect(getAppRootTheme(canvasElement)).toBe("light");
 
     // 初期状態のモード切替ボタンは「編集モード」を示す
-    await expect(getModeToggleButton(canvasElement)).toHaveTextContent("Edit");
+    await expect(getModeToggleButton(canvasElement)).toHaveTextContent("編集中");
   },
 };

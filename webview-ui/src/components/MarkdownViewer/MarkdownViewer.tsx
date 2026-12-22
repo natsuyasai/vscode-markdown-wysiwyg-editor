@@ -87,7 +87,7 @@ const MermaidDiagram: FC<{ code: string; theme: ThemeKind }> = ({ code, theme })
   }, [code, theme, uniqueId]);
 
   if (error) {
-    return <div className="markdown-viewer-error">Mermaid Error: {error}</div>;
+    return <div className="markdown-viewer-error">Mermaidの描画エラー: {error}</div>;
   }
 
   return <div ref={containerRef} className="markdown-viewer-diagram" />;
@@ -110,7 +110,7 @@ const PlantUmlDiagram: FC<{ code: string }> = ({ code }) => {
           setSvg(svgResult);
           setError(null);
         } else {
-          setError(errorResult ?? "Unknown error");
+          setError(errorResult ?? "原因不明のエラー");
           setSvg(null);
         }
       },
@@ -136,11 +136,11 @@ const PlantUmlDiagram: FC<{ code: string }> = ({ code }) => {
   }, [code]);
 
   if (error) {
-    return <div className="markdown-viewer-error">PlantUML Error: {error}</div>;
+    return <div className="markdown-viewer-error">PlantUMLの描画エラー: {error}</div>;
   }
 
   if (!svg) {
-    return <div className="markdown-viewer-loading">Loading PlantUML diagram...</div>;
+    return <div className="markdown-viewer-loading">PlantUMLの図を読み込み中...</div>;
   }
 
   return (

@@ -16,7 +16,7 @@
     前提 編集画面の図プレビューでPlantUMLの描画を要求している
     もし 拡張機能から編集画面の図プレビューにPlantUMLの描画エラー"<img src=x onerror=alert(1)>"が届く
     ならば 編集画面の図プレビューにスクリプトとして実行される要素や属性が含まれない
-    かつ 編集画面の図プレビューに"PlantUML Error: <img src=x onerror=alert(1)>"が表示される
+    かつ 編集画面の図プレビューに"PlantUMLの描画エラー: <img src=x onerror=alert(1)>"が表示される
 
   シナリオアウトライン: Mermaidの描画結果は<テーマ>テーマでも無害化してからプレビューに挿入される
     前提 Mermaidが次のSVGを出力する:

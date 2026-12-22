@@ -66,6 +66,14 @@
   font-weight: 500;
 }
 
+// 押したときの動作の案内（現在の状態と区切って表示する）
+.action {
+  padding-left: 6px;
+  border-left: 1px solid currentcolor;
+  opacity: 0.8;
+  font-size: 11px;
+}
+
 .separator {
   width: 1px;
   height: 20px;

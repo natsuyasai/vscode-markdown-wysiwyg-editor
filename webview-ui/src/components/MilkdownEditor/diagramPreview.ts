@@ -33,7 +33,7 @@ const ERROR_STYLE = "color: var(--crepe-color-error, red); padding: 8px; white-s
  */
 function createErrorElement(type: string, message: string): HTMLDivElement {
   const errorDiv = document.createElement("div");
-  errorDiv.textContent = `${type} Error: ${message}`;
+  errorDiv.textContent = `${type}の描画エラー: ${message}`;
   errorDiv.style.cssText = ERROR_STYLE;
   return errorDiv;
 }
@@ -134,7 +134,9 @@ export function renderPlantUmlPreview(
     requestId,
     (svg, error) => {
       applyToAll(() =>
-        svg ? createDiagramContainer(svg) : createErrorElement("PlantUML", error ?? "Unknown error")
+        svg
+          ? createDiagramContainer(svg)
+          : createErrorElement("PlantUML", error ?? "原因不明のエラー")
       );
     },
     {

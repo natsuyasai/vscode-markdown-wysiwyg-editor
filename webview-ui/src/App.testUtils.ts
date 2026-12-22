@@ -155,7 +155,7 @@ function farewell(name) {
 
 /** ツールバーの編集/読み取りモード切替ボタンを取得する */
 export function getModeToggleButton(canvasElement: HTMLElement): HTMLElement {
-  return within(canvasElement).getByRole("button", { name: /Edit|Readonly/ });
+  return within(canvasElement).getByRole("button", { name: /に切り替え/ });
 }
 
 /** 編集/読み取りモードを切り替える */
