@@ -76,7 +76,7 @@ export interface SaveSettingsMessage extends Message {
 export interface OpenFileMessage extends Message {
   type: "openFile";
   payload: {
-    filePath: string; // 開くファイルの絶対パス
+    filePath: string; // 開くファイルのパス（Markdownに書かれた表記。相対パスは文書のディレクトリが基準）
     anchor?: string; // アンカー（#section等）
   };
 }

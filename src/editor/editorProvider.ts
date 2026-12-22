@@ -7,6 +7,7 @@ import {
   UpdateMessage,
   UpdateSettingsMessage,
   UpdateTheameMessage,
+  RevealAnchorMessage,
 } from "../message/messageTypeToWebview";
 import { Message } from "../message/messageTypeToExtention";
 import { getUri } from "../util/getUri";
@@ -24,9 +25,11 @@ import {
   computeLocalResourceRoots,
   getLocalWorkspaceFolderPaths,
 } from "../util/localResourceRoots";
+import { anchorReveal } from "./anchorReveal";
 import { getCustomCssBaseDir, reportCustomCssErrorsOnce } from "./customCssWarnings";
 import { registerEditorCommands } from "./editorCommands";
 import { EditorPanels } from "./editorPanels";
+import { EDITOR_VIEW_TYPE } from "./openLocalFile";
 import { WebviewDocumentSync } from "./webviewDocumentSync";
 import { buildWebviewHtml } from "./webviewHtml";
 import * as fs from "fs";
@@ -104,7 +107,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
   }
 
   // package.jsonのviewTypeと一致させる
-  private static readonly viewType = "markdown-wysiwyg-editor.openEditor";
+  private static readonly viewType = EDITOR_VIEW_TYPE;
   private readonly context: vscode.ExtensionContext;
 
   private readonly panels: EditorPanels;
@@ -256,6 +259,14 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
               completeFlush: (requestId) => {
                 editorPanel.completeFlush(requestId);
               },
+              onInitialized: () => {
+                anchorReveal.ready(document.uri.toString(), (anchor) => {
+                  void webviewPanel.webview.postMessage({
+                    type: "revealAnchor",
+                    payload: { anchor },
+                  } satisfies RevealAnchorMessage);
+                });
+              },
             })
           )
           .catch((error: unknown) => {
@@ -298,6 +309,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
     // Make sure we get rid of the listener when our editor is closed.
     webviewPanel.onDidDispose(() => {
       editorPanel.dispose();
+      anchorReveal.close(document.uri.toString());
       themeChangeSubscription.dispose();
       changeDocumentSubscription.dispose();
       webviewReceiveMessageSubscription.dispose();

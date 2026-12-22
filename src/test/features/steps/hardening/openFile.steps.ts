@@ -1,7 +1,8 @@
 import * as assert from "assert";
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { Then, When } from "@cucumber/cucumber";
+import { Given, Then, When } from "@cucumber/cucumber";
 import {
   getState,
   resolveInRoot,
@@ -20,11 +21,15 @@ function activeEditorPath(): string | undefined {
   return uri === undefined ? undefined : normalizePath(uri.fsPath);
 }
 
-async function requestOpenFile(state: HardeningState, filePath: string): Promise<void> {
+async function requestOpenFile(
+  state: HardeningState,
+  filePath: string,
+  anchor?: string
+): Promise<void> {
   // 要求を受け取る前のアクティブなエディタを記録する
   state.values.activeEditorBefore = activeEditorPath();
   await setMessageTarget(state, "docs/doc.md");
-  await receiveMessage(state, { type: "openFile", payload: { filePath } });
+  await receiveMessage(state, { type: "openFile", payload: { filePath, anchor } });
   // vscode.open の反映を待つ
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
@@ -43,6 +48,25 @@ When(
     await requestOpenFile(getState(this), filePath);
   }
 );
+
+Given(
+  "強化検証用の一時ディレクトリ内の{string}に次の内容の文書がある:",
+  function (this: HardeningWorld, relativePath: string, content: string) {
+    const filePath = resolveInRoot(getState(this), relativePath);
+    fs.writeFileSync(filePath, content, "utf-8");
+  }
+);
+
+When(
+  "WebViewから、パス{string}とアンカー{string}を開く要求を受け取る",
+  async function (this: HardeningWorld, filePath: string, anchor: string) {
+    await requestOpenFile(getState(this), filePath, anchor);
+  }
+);
+
+Then("アクティブなエディタで{int}行目が選択されている", function (line: number) {
+  assert.strictEqual(vscode.window.activeTextEditor?.selection.active.line, line - 1);
+});
 
 Then(
   "強化検証用の一時ディレクトリ内の{string}がアクティブなエディタで開かれている",

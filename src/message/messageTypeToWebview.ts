@@ -9,7 +9,8 @@ export type MessageType =
   | "plantUmlResult"
   | "exportResult"
   | "requestExport"
-  | "requestFlush";
+  | "requestFlush"
+  | "revealAnchor";
 
 export type ThemeKind = "light" | "dark";
 export type ThemeSetting = "auto" | "light" | "dark";
@@ -86,4 +87,11 @@ export interface RequestExportMessage extends Message {
 export interface RequestFlushMessage extends Message {
   type: "requestFlush";
   payload: { requestId: string };
+}
+
+export interface RevealAnchorMessage extends Message {
+  type: "revealAnchor";
+  payload: {
+    anchor: string; // 移動先の見出しを指すアンカー（#section等）
+  };
 }
