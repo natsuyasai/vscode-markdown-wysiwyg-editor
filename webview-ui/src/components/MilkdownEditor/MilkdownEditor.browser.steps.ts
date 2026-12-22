@@ -26,6 +26,8 @@ interface EditorWorld {
   domMutationsDuringUpdate?: number;
   /** 外部更新の前に表示されていた画像 */
   rememberedImage?: Element;
+  /** 外部更新の前のスクロール位置 */
+  scrollBefore?: number;
 }
 
 function worldData(world: QuickPickleWorldInterface): EditorWorld {
@@ -396,3 +398,40 @@ Then(
     expect(worldData(world).loaded[0]).toBe(expected.toString() + "\n");
   }
 );
+
+// --- 画面外の更新とスクロール位置 ---
+
+function longDocument(code: string, paragraphs: number): string {
+  const body = Array.from({ length: paragraphs }, (_, index) => `段落${String(index + 1)}`);
+  return ["```js", code, "```", "", body.join("\n\n"), ""].join("\n");
+}
+
+Given(
+  "編集モードで、コードブロック{string}の後に段落が80個続く文書を開く",
+  async (world: QuickPickleWorldInterface, code: string) => {
+    await openEditor(world, longDocument(code, 80));
+    await vi.waitFor(() => expect(editorRoot().querySelector(".cm-line")).not.toBeNull(), {
+      timeout: WAIT_TIMEOUT_MS,
+    });
+  }
+);
+
+Given("編集領域の最後の段落までスクロールする", async (world: QuickPickleWorldInterface) => {
+  document.documentElement.scrollTop = document.documentElement.scrollHeight;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  worldData(world).scrollBefore = document.documentElement.scrollTop;
+  expect(document.documentElement.scrollTop).toBeGreaterThan(0);
+});
+
+When(
+  "外部でコードブロックが{string}に変わる",
+  async (world: QuickPickleWorldInterface, code: string) => {
+    await updateFromExtension(world, longDocument(code, 80));
+    // CodeMirrorは次の描画でスクロールするため、描画を待つ
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+);
+
+Then("スクロール位置は変わっていない", (world: QuickPickleWorldInterface) => {
+  expect(document.documentElement.scrollTop).toBe(worldData(world).scrollBefore);
+});

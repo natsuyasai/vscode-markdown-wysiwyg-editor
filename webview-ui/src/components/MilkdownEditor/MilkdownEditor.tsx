@@ -1,3 +1,4 @@
+import { EditorView as CodeMirrorView } from "@codemirror/view";
 import {
   Message,
   PlantUmlResultMessage,
@@ -164,6 +165,8 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       defaultValue: initialSplit.body,
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
+          // 編集していないコードブロックが外部で変わっても、そこまでスクロールしない（true で既定の動作を止める）
+          extensions: [CodeMirrorView.scrollHandler.of((codeView) => !codeView.hasFocus)],
           renderPreview: (language, content, applyPreview) => {
             if (language === "mermaid") {
               const id = `inline-${Date.now()}-${previewIdCounter++}`;
