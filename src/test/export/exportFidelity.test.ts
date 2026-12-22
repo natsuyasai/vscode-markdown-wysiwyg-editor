@@ -22,6 +22,7 @@ suite("export: 見出しのID", () => {
     ["画像の代替テキストは含めない", "# a ![alt](x.png) b", ["a-b"]],
     ["記号は除き、空白はハイフンにする", "# Hello, World! & <br> C++", ["hello-world-br-c"]],
     ["文字参照は戻してから扱う", "# A &amp; B &#65;", ["a-b-a"]],
+    ["数式にしない$の間の記法は解釈してから扱う", "## $5 と [link](x) で $10", ["5-と-link-で-10"]],
     ["記号の文字参照は取り除く", "# &copy; 2 a&nbsp;b", ["-2-a-b"]],
     ["引用やリストの中の見出しも文書順に数える", "> # x\n\n- # x\n\n# x", ["x", "x-1", "x-2"]],
   ];
@@ -116,6 +117,19 @@ suite("export: 数式", () => {
   test("数式にしない$はそのまま残る", () => {
     assert.strictEqual(render("価格 $5 から $10 まで"), "<p>価格 $5 から $10 まで</p>\n");
     assert.strictEqual(render("\\$a$"), "<p>$a$</p>\n");
+  });
+
+  test("数式にしない$の後ろの装飾とリンクは失わない", () => {
+    assert.strictEqual(
+      render("$5 と **太字** と [link](x) で $10"),
+      '<p>$5 と <strong>太字</strong> と <a href="x">link</a> で $10</p>\n'
+    );
+  });
+
+  test("数式にしない$の後ろにある数式は数式にする", () => {
+    const html = render("$5 と $x$");
+    assert.deepStrictEqual(tex(html), ["x"], html);
+    assert.ok(html.startsWith("<p>$5 と <span"), html);
   });
 
   const block: Array<[string, string, string]> = [

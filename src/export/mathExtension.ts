@@ -62,7 +62,8 @@ const inlineMath: TokenizerAndRendererExtension = {
     }
     const raw = src.slice(0, end);
     if (size === 1 && (/^\$\s|\s\$$/.test(raw) || /\d/.test(src[end] ?? ""))) {
-      return literal(raw);
+      // 開きの "$" だけを文字にし、後ろの装飾・リンク・数式は通常どおり解釈する
+      return literal("$");
     }
     return { type: "inlineMath", raw, text: stripPadding(raw.slice(size, -size)) };
   },
