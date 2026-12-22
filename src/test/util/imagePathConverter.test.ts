@@ -4,7 +4,6 @@ import {
   convertPathsForDisplay,
   DisplayPathRegistry,
   isWithinRoots,
-  LOCAL_FILE_SCHEME,
   type PathConversionEnv,
   restorePathsFromDisplay,
 } from "../../util/imagePathConverter";
@@ -77,13 +76,10 @@ suite("imagePathConverter", () => {
       assert.strictEqual(roundTrip(markdown, env).display, markdown);
     });
 
-    test("ローカルファイルへのリンクはカスタムスキームURIに変換され、アンカーは保持されること", () => {
+    test("ローカルファイルへのリンクは変換されず、書かれた表記のまま残ること", () => {
       const env = createEnv(["/work/docs/other.md"]);
-      const { display } = roundTrip("[x](./other.md#見出し)", env);
-      assert.strictEqual(
-        display,
-        `[x](${LOCAL_FILE_SCHEME}:${encodeURIComponent("/work/docs/other.md")}#見出し)`
-      );
+      const markdown = "[x](./other.md#見出し)";
+      assert.strictEqual(roundTrip(markdown, env).display, markdown);
     });
 
     test("コードブロック・インラインコード・フロントマターの中は変換されないこと", () => {

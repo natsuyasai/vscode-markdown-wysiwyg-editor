@@ -5,7 +5,8 @@ export type MessageType =
   | "saveImageResult"
   | "documentInfo"
   | "plantUmlResult"
-  | "exportResult";
+  | "exportResult"
+  | "revealAnchor";
 
 export type ThemeKind = "light" | "dark";
 export type ThemeSetting = "auto" | "light" | "dark";
@@ -69,5 +70,12 @@ export interface ExportResultMessage extends Message {
     success: boolean;
     message: string;
     filePath?: string;
+  };
+}
+
+export interface RevealAnchorMessage extends Message {
+  type: "revealAnchor";
+  payload: {
+    anchor: string; // 移動先の見出しを指すアンカー（#section等）
   };
 }

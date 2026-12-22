@@ -2,10 +2,6 @@ import type { Nodes, RootContent } from "mdast";
 import { isBlockContainer, parseMarkdown, sourceRange } from "./markdownAst";
 import { collectBlockRemovals, removeRanges, type TextRange } from "./removeMarkdownBlocks";
 
-// ローカルファイルリンク用のカスタムスキーム（Extension側と同じ値）
-// 表示用URIから元のパス表記への復元は拡張機能側（src/util/imagePathConverter.ts）が行う
-export const LOCAL_FILE_SCHEME = "vscode-local-file";
-
 /**
  * blob URL形式の画像参照を除去する（セーフティネット）
  * blob:vscode-webview:// のようなURLはローカルファイルとして保存できないため、
@@ -60,26 +56,4 @@ function collectInlineBlobImages(node: Nodes, markdown: string): TextRange[] {
       ? []
       : collectInlineBlobImages(child, markdown)
   );
-}
-
-/**
- * カスタムスキームURIからファイルパスとアンカーを抽出する
- * @param uri カスタムスキームURI
- * @returns ファイルパスとアンカー、またはnull（無効なURIの場合）
- */
-export function parseLocalFileUri(uri: string): { filePath: string; anchor?: string } | null {
-  const schemePrefix = `${LOCAL_FILE_SCHEME}:`;
-  if (!uri.startsWith(schemePrefix)) {
-    return null;
-  }
-
-  const pathPart = uri.slice(schemePrefix.length);
-  const [encodedPathWithQuery, anchor] = pathPart.split("#");
-  // 同じファイルの別表記を区別するためのクエリ（拡張機能側で付与）は取り除く
-  const encodedPath = encodedPathWithQuery.split("?")[0];
-
-  return {
-    filePath: decodeURIComponent(encodedPath),
-    anchor: anchor ? `#${anchor}` : undefined,
-  };
 }
