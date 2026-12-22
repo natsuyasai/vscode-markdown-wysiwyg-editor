@@ -17,12 +17,12 @@ function generateHeadingId(text: string): string {
 
 /**
  * 文字参照を戻す。名前による参照は、IDに残る文字（空白）だけを区別すればよいため、
- * それ以外（&amp; &copy; などの記号）は取り除く。
+ * それ以外（&amp; &copy; など）はIDの作成で取り除かれる記号にする。
  */
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z\d]*);/gi, (entity, name: string) => {
     if (!name.startsWith("#")) {
-      return /^(?:nbsp|ensp|emsp|thinsp)$/.test(name) ? " " : "";
+      return /^(?:nbsp|ensp|emsp|thinsp)$/.test(name) ? " " : "&";
     }
     const hex = name[1].toLowerCase() === "x";
     const code = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
