@@ -22,3 +22,9 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+// ツールバーの操作（フォーカス）で本文がスクロールしないようにする。
+// 固定ツールバーの中は scroll-padding-top の範囲のため、そのままだと画面外とみなされる
+.toolbar :global(*) {
+  scroll-margin-top: calc(-1 * var(--fixed-header-height, 0px));
+}

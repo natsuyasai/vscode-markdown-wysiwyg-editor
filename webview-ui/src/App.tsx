@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./App.module.scss";
 import { ContextMenu } from "./components/ContextMenu";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { MarkdownViewer } from "./components/MarkdownViewer";
 import { MergeConflictNotice } from "./components/MergeConflictNotice";
 import { MilkdownEditor } from "./components/MilkdownEditor";
+import { ReadingPositionKeeper } from "./components/ReadingPositionKeeper";
 import { useCustomCss } from "./hooks/useCustomCss";
 import { useExport } from "./hooks/useExport";
 import { useExtensionMessages } from "./hooks/useExtensionMessages";
@@ -15,9 +16,13 @@ import { useMarkdownSync } from "./hooks/useMarkdownSync";
 import { useReadonlyInputGuard } from "./hooks/useReadonlyInputGuard";
 import { useScrollPaddingTop } from "./hooks/useScrollPaddingTop";
 import { useTheme } from "./hooks/useTheme";
+import { loadViewState, saveViewState } from "./utilities/viewState";
 
 export default function App() {
-  const [readonly, setReadonly] = useState(false);
+  const [readonly, setReadonly] = useState(() => loadViewState().readonly);
+  useEffect(() => {
+    saveViewState({ readonly });
+  }, [readonly]);
   const [customCss, setCustomCss] = useState("");
 
   // テーマ管理
@@ -110,18 +115,20 @@ export default function App() {
         </header>
         <ContextMenu items={contextMenuItems}>
           <main className={styles.main}>
-            {readonly ? (
-              <MarkdownViewer value={markdown} theme={theme} baseUri={baseUriRef.current} />
-            ) : (
-              <MilkdownEditor
-                value={markdown}
-                onChange={setMarkdown}
-                theme={theme}
-                readonly={false}
-                baseUri={baseUriRef.current}
-                onContentLoaded={handleBaselineLoaded}
-              />
-            )}
+            <ReadingPositionKeeper viewKey={`${readonly}:${theme}`}>
+              {readonly ? (
+                <MarkdownViewer value={markdown} theme={theme} baseUri={baseUriRef.current} />
+              ) : (
+                <MilkdownEditor
+                  value={markdown}
+                  onChange={setMarkdown}
+                  theme={theme}
+                  readonly={false}
+                  baseUri={baseUriRef.current}
+                  onContentLoaded={handleBaselineLoaded}
+                />
+              )}
+            </ReadingPositionKeeper>
           </main>
         </ContextMenu>
       </div>

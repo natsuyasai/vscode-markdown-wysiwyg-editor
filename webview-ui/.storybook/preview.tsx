@@ -13,6 +13,10 @@ const preview: Preview = {
     layout: "fullscreen",
     tags: ["autodocs"],
   },
+  // 表示の状態（モードやアウトラインの開閉）を、Storyの間で引き継がない
+  beforeEach: () => {
+    localStorage.removeItem("vscodeState");
+  },
   decorators: [
     (Story) => (
       <div>

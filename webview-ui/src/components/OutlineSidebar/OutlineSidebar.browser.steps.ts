@@ -35,13 +35,13 @@ async function domClick(locator: ReturnType<typeof page.getByRole>): Promise<voi
 }
 
 Given("アウトラインを開く", async () => {
-  await domClick(page.getByRole("button", { name: "Open outline" }));
+  await domClick(page.getByRole("button", { name: "アウトラインを開く" }));
 });
 
 function outlineLink(text: string) {
   return page
-    .getByRole("navigation", { name: "Outline", includeHidden: true })
-    .getByRole("link", { name: text, exact: true, includeHidden: true });
+    .getByRole("navigation", { name: "アウトライン", includeHidden: true })
+    .getByRole("button", { name: text, exact: true, includeHidden: true });
 }
 
 When("アウトラインの{string}をクリックする", async (_world: unknown, text: string) => {
