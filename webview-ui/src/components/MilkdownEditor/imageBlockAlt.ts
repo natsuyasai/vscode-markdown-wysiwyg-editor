@@ -1,5 +1,5 @@
-import type { Ctx } from "@milkdown/kit/ctx";
 import { imageBlockSchema } from "@milkdown/kit/component/image-block";
+import type { Ctx } from "@milkdown/kit/ctx";
 
 /** 表示の倍率の指定がないときの倍率。ファイルには書かない */
 const DEFAULT_RATIO = 1;
@@ -40,10 +40,10 @@ export function extendImageBlockWithAlt(ctx: Ctx): void {
       parseDOM: schema.parseDOM?.map((rule) => ({
         ...rule,
         getAttrs: (dom: HTMLElement) => {
-          const base = rule.getAttrs?.(dom as HTMLElement & string);
+          const base = rule.getAttrs?.(dom);
           return base ? { ...base, alt: dom.getAttribute("alt") ?? "" } : (base ?? null);
         },
-      })) as typeof schema.parseDOM,
+      })),
       parseMarkdown: {
         ...schema.parseMarkdown,
         runner: (state, node, type) => {

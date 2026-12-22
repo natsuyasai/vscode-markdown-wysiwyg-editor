@@ -84,7 +84,7 @@ export const remarkPandocInlineMath = $remark(
     function (this: Processor) {
       const data = this.data();
       data.micromarkExtensions = data.micromarkExtensions?.map((extension) =>
-        restrictExtension(extension as SyntaxExtension)
+        restrictExtension(extension)
       );
     }
 );

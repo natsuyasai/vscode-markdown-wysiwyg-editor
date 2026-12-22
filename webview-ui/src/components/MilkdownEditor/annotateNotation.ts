@@ -23,8 +23,8 @@ export interface ListItemNotation {
 }
 
 export interface LinkNotation {
-  /** `<` `>` や `[]()` で囲まずに書かれたURLか */
-  bare: boolean;
+  /** 文字とURLが同じリンクの書き方。bareは囲みなし、resourceは `[]()`、nullは `<>` または指定なし */
+  form: "bare" | "resource" | null;
 }
 
 export type Annotated<Node, Notation> = Node & Partial<Notation>;
@@ -110,7 +110,12 @@ function contentColumnOf(node: Nodes, source: string): number | undefined {
 
 function annotateLink(link: Annotated<Link, LinkNotation>, source: string): void {
   const start = startOf(link);
-  link.bare = start === undefined || !/[<[]/.test(source.charAt(start));
+  const first = start === undefined ? "" : source.charAt(start);
+  if (first === "[") {
+    link.form = "resource";
+  } else {
+    link.form = first === "<" ? null : "bare";
+  }
 }
 
 /** 元のテキストから記法を読み取り、構文木のノードに付ける */

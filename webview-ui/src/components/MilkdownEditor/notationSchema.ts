@@ -125,7 +125,7 @@ const MARKER = { default: null, validate: "string|null" };
 const INDENT = { default: 0, validate: "number" };
 const INCREMENT = { default: true, validate: "boolean" };
 const PADDING = { default: 1, validate: "number" };
-const BARE = { default: false, validate: "boolean" };
+const FORM = { default: null, validate: "string|null" };
 
 /**
  * リストとリンクのスキーマに、利用者が書いた記法（annotateNotation）を持たせる
@@ -147,5 +147,5 @@ export function extendSchemasWithNotation(ctx: Ctx): void {
     increment: INCREMENT,
   });
   extend(extendListItemSchemaForTask.key, extendNode, { padding: PADDING });
-  extend(linkSchema.key, extendMark, { bare: BARE });
+  extend(linkSchema.key, extendMark, { form: FORM });
 }

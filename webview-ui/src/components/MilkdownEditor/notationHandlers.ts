@@ -1,6 +1,11 @@
-import type { Emphasis, List, ListItem, Strong } from "mdast";
+import type { Emphasis, Link, List, ListItem, Strong } from "mdast";
 import type { Handle, State } from "mdast-util-to-markdown";
-import type { Annotated, ListItemNotation, OrderedListNotation } from "./annotateNotation";
+import type {
+  Annotated,
+  LinkNotation,
+  ListItemNotation,
+  OrderedListNotation,
+} from "./annotateNotation";
 
 const BULLETS = ["-", "*", "+"];
 const ORDERED_DELIMITERS = [".", ")"];
@@ -69,9 +74,21 @@ function avoidIntrawordUnderscore(base: Handle): Handle {
   };
 }
 
+/** `[]()` で書かれたリンクは、文字とURLが同じでも `<>` にしない */
+function keepResourceLink(base: Handle): Handle {
+  return (node: Annotated<Link, LinkNotation>, parent, state, info) => {
+    const { resourceLink } = state.options;
+    state.options.resourceLink = node.form === "resource";
+    const value = base(node, parent, state, info);
+    state.options.resourceLink = resourceLink;
+    return value;
+  };
+}
+
 /** 登録済みのハンドラを、元の記法を保つものに置き換える */
 export function keepNotation(state: State): void {
   const wrappers: Record<string, (base: Handle) => Handle> = {
+    link: keepResourceLink,
     list: keepListNotation,
     listItem: keepListItemPadding,
     emphasis: avoidIntrawordUnderscore,
