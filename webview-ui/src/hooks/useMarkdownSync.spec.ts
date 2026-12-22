@@ -81,12 +81,12 @@ describe("useMarkdownSync", () => {
   });
 
   describe("明示保存（handleApply）", () => {
-    // エディタ未読み込み時は組み立てができないため、現在の出力をクリーンアップして送る
+    // エディタ未読み込み時は組み立てができないため、現在の内容をそのまま送る
     it.each([
       ["# Test", "# Test"],
-      ["Line1<br>Line2", "Line1\nLine2"],
-      ["Hello&nbsp;World", "Hello World"],
-      ["Hello World", "Hello World"],
+      ["Line1<br>Line2", "Line1<br>Line2"],
+      ["Hello&nbsp;World", "Hello&nbsp;World"],
+      ["Hello\u00A0World", "Hello\u00A0World"],
     ])("baseline未設定時、%j は %j として save で送られること", (input, expected) => {
       const { result } = renderHook(() => useMarkdownSync());
       act(() => {

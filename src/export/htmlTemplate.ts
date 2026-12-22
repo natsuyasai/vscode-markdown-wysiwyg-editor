@@ -1,7 +1,11 @@
+import { escapeHtml } from "./escapeHtml";
+import { getExtensionStyles } from "./extensionStyles";
+import { getThemeVariables, type ExportTheme } from "./themeColors";
+
 export function generateHtmlDocument(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getStyles(theme);
@@ -28,7 +32,7 @@ ${content}
 export function generateScopedHtmlDocument(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   useShadowDom: boolean,
   customCss?: string
 ): string {
@@ -41,7 +45,7 @@ export function generateScopedHtmlDocument(
 function generateCssScopedHtml(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getScopedStyles(theme);
@@ -67,10 +71,53 @@ ${content}
 </html>`;
 }
 
+/**
+ * テンプレートをShadow DOMへ展開するスクリプト。
+ * ページ内リンクはShadow DOM内の要素に届かないため、クリックとURLのハッシュを自前で処理する。
+ */
+const SHADOW_DOM_SCRIPT = `    (() => {
+      const host = document.getElementById('mwe-shadow-host');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const template = document.getElementById('mwe-template');
+      shadow.appendChild(template.content.cloneNode(true));
+
+      const findTarget = (hash) => {
+        const names = [hash.slice(1)];
+        try {
+          names.push(decodeURIComponent(names[0]));
+        } catch {}
+        for (const name of names.filter(Boolean)) {
+          const target =
+            shadow.getElementById(name) || shadow.querySelector('a[name="' + CSS.escape(name) + '"]');
+          if (target) {
+            return target;
+          }
+        }
+        return null;
+      };
+      const jumpToHash = () => findTarget(location.hash)?.scrollIntoView();
+
+      shadow.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href^="#"]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
+        const hash = link.getAttribute('href');
+        const target = findTarget(hash);
+        if (target) {
+          event.preventDefault();
+          history.pushState(null, '', hash);
+          target.scrollIntoView();
+        }
+      });
+      window.addEventListener('hashchange', jumpToHash);
+      jumpToHash();
+    })();`;
+
 function generateShadowDomHtml(
   content: string,
   title: string,
-  theme: "light" | "dark",
+  theme: ExportTheme,
   customCss?: string
 ): string {
   const styles = getShadowDomStyles(theme);
@@ -94,72 +141,14 @@ ${content}
     </article>
   </template>
   <script>
-    const host = document.getElementById('mwe-shadow-host');
-    const shadow = host.attachShadow({ mode: 'open' });
-    const template = document.getElementById('mwe-template');
-    shadow.appendChild(template.content.cloneNode(true));
+${SHADOW_DOM_SCRIPT}
   </script>
 </body>
 </html>`;
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-interface ThemeColors {
-  background: string;
-  foreground: string;
-  mutedForeground: string;
-  border: string;
-  codeBackground: string;
-  blockquoteBackground: string;
-  blockquoteBorder: string;
-  linkColor: string;
-  headingColor: string;
-  tableHeaderBackground: string;
-  tableRowEvenBackground: string;
-}
-
-function getThemeColors(theme: "light" | "dark"): ThemeColors {
-  return theme === "dark"
-    ? {
-        background: "#1e1e1e",
-        foreground: "#d4d4d4",
-        mutedForeground: "#808080",
-        border: "#3c3c3c",
-        codeBackground: "#2d2d2d",
-        blockquoteBackground: "#252526",
-        blockquoteBorder: "#007acc",
-        linkColor: "#3794ff",
-        headingColor: "#ffffff",
-        tableHeaderBackground: "#2d2d2d",
-        tableRowEvenBackground: "#252526",
-      }
-    : {
-        background: "#ffffff",
-        foreground: "#24292e",
-        mutedForeground: "#6a737d",
-        border: "#e1e4e8",
-        codeBackground: "#f6f8fa",
-        blockquoteBackground: "#f6f8fa",
-        blockquoteBorder: "#0366d6",
-        linkColor: "#0366d6",
-        headingColor: "#24292e",
-        tableHeaderBackground: "#f6f8fa",
-        tableRowEvenBackground: "#f6f8fa",
-      };
-}
-
-function getStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
-
-  return `
+function getStyles(theme: ExportTheme): string {
+  return `${getThemeVariables(theme, "body")}
     * {
       box-sizing: border-box;
     }
@@ -167,8 +156,8 @@ function getStyles(theme: "light" | "dark"): string {
     body {
       margin: 0;
       padding: 0;
-      background-color: ${colors.background};
-      color: ${colors.foreground};
+      background-color: var(--mwe-background);
+      color: var(--mwe-foreground);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
       font-size: 16px;
       line-height: 1.6;
@@ -192,25 +181,25 @@ function getStyles(theme: "light" | "dark"): string {
       margin-bottom: 16px;
       font-weight: 600;
       line-height: 1.25;
-      color: ${colors.headingColor};
+      color: var(--mwe-heading);
     }
 
     h1 {
       font-size: 2em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h2 {
       font-size: 1.5em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h3 { font-size: 1.25em; }
     h4 { font-size: 1em; }
     h5 { font-size: 0.875em; }
-    h6 { font-size: 0.85em; color: ${colors.mutedForeground}; }
+    h6 { font-size: 0.85em; color: var(--mwe-muted-foreground); }
 
     /* Paragraphs */
     p {
@@ -220,7 +209,7 @@ function getStyles(theme: "light" | "dark"): string {
 
     /* Links */
     a {
-      color: ${colors.linkColor};
+      color: var(--mwe-link);
       text-decoration: none;
     }
 
@@ -243,29 +232,23 @@ function getStyles(theme: "light" | "dark"): string {
       margin-top: 0.25em;
     }
 
-    /* Task lists */
-    ul.task-list {
+    /* Task lists: 中黒の代わりにチェックボックスを置く */
+    ul > li.task-list-item {
       list-style-type: none;
-      padding-left: 0;
     }
 
-    .task-list-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5em;
-    }
-
-    .task-list-item input[type="checkbox"] {
-      margin-top: 0.3em;
+    ul > li.task-list-item > input[type="checkbox"],
+    ul > li.task-list-item > p:first-child > input[type="checkbox"] {
+      margin: 0 0.4em 0 -1.4em;
     }
 
     /* Blockquotes */
     blockquote {
       margin: 0 0 16px 0;
       padding: 0 1em;
-      color: ${colors.mutedForeground};
-      border-left: 0.25em solid ${colors.blockquoteBorder};
-      background-color: ${colors.blockquoteBackground};
+      color: var(--mwe-muted-foreground);
+      border-left: 0.25em solid var(--mwe-blockquote-border);
+      background-color: var(--mwe-blockquote-background);
     }
 
     blockquote > :first-child {
@@ -281,7 +264,7 @@ function getStyles(theme: "light" | "dark"): string {
       padding: 0.2em 0.4em;
       margin: 0;
       font-size: 85%;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
     }
@@ -293,7 +276,7 @@ function getStyles(theme: "light" | "dark"): string {
       overflow: auto;
       font-size: 85%;
       line-height: 1.45;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
     }
 
@@ -318,16 +301,21 @@ function getStyles(theme: "light" | "dark"): string {
 
     th, td {
       padding: 6px 13px;
-      border: 1px solid ${colors.border};
+      border: 1px solid var(--mwe-border);
+    }
+
+    /* 配置の指定がない見出しは、編集画面と同じく左寄せにする */
+    th:not([align]) {
+      text-align: left;
     }
 
     th {
       font-weight: 600;
-      background-color: ${colors.tableHeaderBackground};
+      background-color: var(--mwe-table-header-background);
     }
 
     tr:nth-child(even) {
-      background-color: ${colors.tableRowEvenBackground};
+      background-color: var(--mwe-table-row-even-background);
     }
 
     /* Horizontal rules */
@@ -335,7 +323,7 @@ function getStyles(theme: "light" | "dark"): string {
       height: 0.25em;
       padding: 0;
       margin: 24px 0;
-      background-color: ${colors.border};
+      background-color: var(--mwe-border);
       border: 0;
     }
 
@@ -375,28 +363,15 @@ function getStyles(theme: "light" | "dark"): string {
 
     /* Print styles */
     @media print {
-      body {
-        background-color: white;
-        color: black;
-      }
-
       .markdown-body {
         max-width: none;
         padding: 20px;
       }
-
-      pre, code {
-        background-color: #f6f8fa;
-      }
-
-      a {
-        color: #0366d6;
-      }
     }
-  `;
+${getExtensionStyles(theme)}`;
 }
 
-function getElementStyles(colors: ThemeColors): string {
+function getElementStyles(theme: ExportTheme): string {
   return `
     .markdown-body {
       max-width: 980px;
@@ -416,25 +391,25 @@ function getElementStyles(colors: ThemeColors): string {
       margin-bottom: 16px;
       font-weight: 600;
       line-height: 1.25;
-      color: ${colors.headingColor};
+      color: var(--mwe-heading);
     }
 
     h1 {
       font-size: 2em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h2 {
       font-size: 1.5em;
       padding-bottom: 0.3em;
-      border-bottom: 1px solid ${colors.border};
+      border-bottom: 1px solid var(--mwe-border);
     }
 
     h3 { font-size: 1.25em; }
     h4 { font-size: 1em; }
     h5 { font-size: 0.875em; }
-    h6 { font-size: 0.85em; color: ${colors.mutedForeground}; }
+    h6 { font-size: 0.85em; color: var(--mwe-muted-foreground); }
 
     /* Paragraphs */
     p {
@@ -444,7 +419,7 @@ function getElementStyles(colors: ThemeColors): string {
 
     /* Links */
     a {
-      color: ${colors.linkColor};
+      color: var(--mwe-link);
       text-decoration: none;
     }
 
@@ -467,29 +442,23 @@ function getElementStyles(colors: ThemeColors): string {
       margin-top: 0.25em;
     }
 
-    /* Task lists */
-    ul.task-list {
+    /* Task lists: 中黒の代わりにチェックボックスを置く */
+    ul > li.task-list-item {
       list-style-type: none;
-      padding-left: 0;
     }
 
-    .task-list-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5em;
-    }
-
-    .task-list-item input[type="checkbox"] {
-      margin-top: 0.3em;
+    ul > li.task-list-item > input[type="checkbox"],
+    ul > li.task-list-item > p:first-child > input[type="checkbox"] {
+      margin: 0 0.4em 0 -1.4em;
     }
 
     /* Blockquotes */
     blockquote {
       margin: 0 0 16px 0;
       padding: 0 1em;
-      color: ${colors.mutedForeground};
-      border-left: 0.25em solid ${colors.blockquoteBorder};
-      background-color: ${colors.blockquoteBackground};
+      color: var(--mwe-muted-foreground);
+      border-left: 0.25em solid var(--mwe-blockquote-border);
+      background-color: var(--mwe-blockquote-background);
     }
 
     blockquote > :first-child {
@@ -505,7 +474,7 @@ function getElementStyles(colors: ThemeColors): string {
       padding: 0.2em 0.4em;
       margin: 0;
       font-size: 85%;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
     }
@@ -517,7 +486,7 @@ function getElementStyles(colors: ThemeColors): string {
       overflow: auto;
       font-size: 85%;
       line-height: 1.45;
-      background-color: ${colors.codeBackground};
+      background-color: var(--mwe-code-background);
       border-radius: 6px;
     }
 
@@ -542,16 +511,21 @@ function getElementStyles(colors: ThemeColors): string {
 
     th, td {
       padding: 6px 13px;
-      border: 1px solid ${colors.border};
+      border: 1px solid var(--mwe-border);
+    }
+
+    /* 配置の指定がない見出しは、編集画面と同じく左寄せにする */
+    th:not([align]) {
+      text-align: left;
     }
 
     th {
       font-weight: 600;
-      background-color: ${colors.tableHeaderBackground};
+      background-color: var(--mwe-table-header-background);
     }
 
     tr:nth-child(even) {
-      background-color: ${colors.tableRowEvenBackground};
+      background-color: var(--mwe-table-row-even-background);
     }
 
     /* Horizontal rules */
@@ -559,7 +533,7 @@ function getElementStyles(colors: ThemeColors): string {
       height: 0.25em;
       padding: 0;
       margin: 24px 0;
-      background-color: ${colors.border};
+      background-color: var(--mwe-border);
       border: 0;
     }
 
@@ -603,32 +577,23 @@ function getElementStyles(colors: ThemeColors): string {
         max-width: none;
         padding: 20px;
       }
-
-      pre, code {
-        background-color: #f6f8fa;
-      }
-
-      a {
-        color: #0366d6;
-      }
     }
-  `;
+${getExtensionStyles(theme)}`;
 }
 
-function getScopedStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
-  const elementStyles = getElementStyles(colors);
+function getScopedStyles(theme: ExportTheme): string {
+  const elementStyles = getElementStyles(theme);
 
   // .mwe-content 配下にすべてのセレクタをスコープ化
   const scopedElementStyles = scopeSelectors(elementStyles, ".mwe-content");
 
-  return `
+  return `${getThemeVariables(theme, ".mwe-content")}
     .mwe-content {
       all: initial;
       box-sizing: border-box;
       display: block;
-      background-color: ${colors.background};
-      color: ${colors.foreground};
+      background-color: var(--mwe-background);
+      color: var(--mwe-foreground);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
       font-size: 16px;
       line-height: 1.6;
@@ -640,17 +605,16 @@ function getScopedStyles(theme: "light" | "dark"): string {
 ${scopedElementStyles}`;
 }
 
-function getShadowDomStyles(theme: "light" | "dark"): string {
-  const colors = getThemeColors(theme);
-  const elementStyles = getElementStyles(colors);
+function getShadowDomStyles(theme: ExportTheme): string {
+  const elementStyles = getElementStyles(theme);
 
-  return `
+  return `${getThemeVariables(theme, ":host")}
       :host {
         all: initial;
         display: block;
         box-sizing: border-box;
-        background-color: ${colors.background};
-        color: ${colors.foreground};
+        background-color: var(--mwe-background);
+        color: var(--mwe-foreground);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
         font-size: 16px;
         line-height: 1.6;
@@ -665,10 +629,13 @@ ${elementStyles}`;
 /**
  * CSSセレクタをスコープ化する。
  * 各ルールのセレクタに指定されたプレフィックスを付加する。
- * @mediaルール内のセレクタも再帰的に処理する。
+ * @mediaなどのat-ruleはそのままにして、中のセレクタをスコープ化する。
  */
 function scopeSelectors(css: string, prefix: string): string {
-  return css.replace(/([^{}@/]+)\{/g, (_match: string, selectors: string) => {
+  return css.replace(/([^{}/]+)\{/g, (match: string, selectors: string) => {
+    if (selectors.trim().startsWith("@")) {
+      return match;
+    }
     const scoped = selectors
       .split(",")
       .map((selector) => {

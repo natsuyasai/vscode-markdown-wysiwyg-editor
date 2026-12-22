@@ -136,6 +136,28 @@ describe("createRemarkStringifyOptions", () => {
     });
   });
 
+  describe("ノーブレークスペース", () => {
+    it.each([
+      ["段落の途中", "a\u00A0b", "a&nbsp;b\n"],
+      ["空白で終わるテキスト", "a\u00A0b ", "a&nbsp;b \n"],
+      ["ノーブレークスペースだけの段落", "\u00A0", "&nbsp;\n"],
+    ])("%sでは、見分けられるように &nbsp; と出力する", (_name, value, expected) => {
+      expect(convert({ type: "paragraph", children: [{ type: "text", value }] })).toBe(expected);
+    });
+
+    it("表のセルでも &nbsp; と出力する", () => {
+      const table = tableWithCells(["H"], [[{ type: "text", value: "a\u00A0b" }]]);
+      expect(convert(table, true)).toContain("| a&nbsp;b |");
+    });
+
+    it("コードの中では文字のまま出力する", () => {
+      expect(convert({ type: "code", value: "a\u00A0b" })).toBe("```\na\u00A0b\n```\n");
+      expect(
+        convert({ type: "paragraph", children: [{ type: "inlineCode", value: "a\u00A0b" }] })
+      ).toBe("`a\u00A0b`\n");
+    });
+  });
+
   describe("Markdown変換の統合テスト", () => {
     it("箇条書きリストが'-'で出力される", () => {
       const list: List = {

@@ -3,8 +3,22 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  word-break: break-all;
-  white-space: pre-wrap;
+  /* 長いURLなどは折り返し、英単語は途中で切らない */
+  overflow-wrap: break-word;
+}
+
+/* 表の中の長いURLは列幅を押し広げるため、どこでも折り返せるようにする */
+a {
+  overflow-wrap: anywhere;
+}
+
+/* VS Codeとテーマが違うときも、余白がエディタの背景色と揃うようにする */
+body[data-theme="light"] {
+  background-color: #ffffff;
+}
+
+body[data-theme="dark"] {
+  background-color: #1a1a1a;
 }
 
 #root {
