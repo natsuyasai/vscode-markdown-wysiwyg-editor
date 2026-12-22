@@ -37,7 +37,7 @@ const NEIGHBORS: readonly (readonly [previous: string, next: string])[] = [
 
 /** 1つのブロックを調べるために解析する文字数の上限。超えたら、残りは安全な書き方のままにする */
 const MAX_PARSED_LENGTH = 100_000;
-const MAX_CACHED_BLOCKS = 2_000;
+const MAX_CACHED_BLOCKS = 20_000;
 
 type Wrap = (text: string) => string;
 type CompareTrees = (before: Root, after: Root) => boolean;
