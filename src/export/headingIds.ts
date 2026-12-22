@@ -15,19 +15,14 @@ function generateHeadingId(text: string): string {
     .replace(/-+$/, "");
 }
 
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
-
+/**
+ * 文字参照を戻す。名前による参照は、IDに残る文字（空白）だけを区別すればよいため、
+ * それ以外（&amp; &copy; などの記号）は取り除く。
+ */
 function decodeEntities(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity, name: string) => {
+  return text.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z\d]*);/gi, (entity, name: string) => {
     if (!name.startsWith("#")) {
-      return NAMED_ENTITIES[name] ?? entity;
+      return /^(?:nbsp|ensp|emsp|thinsp)$/.test(name) ? " " : "";
     }
     const hex = name[1].toLowerCase() === "x";
     const code = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);

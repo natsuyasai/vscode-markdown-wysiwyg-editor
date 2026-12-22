@@ -22,6 +22,7 @@ suite("export: 見出しのID", () => {
     ["画像の代替テキストは含めない", "# a ![alt](x.png) b", ["a-b"]],
     ["記号は除き、空白はハイフンにする", "# Hello, World! & <br> C++", ["hello-world-br-c"]],
     ["文字参照は戻してから扱う", "# A &amp; B &#65;", ["a-b-a"]],
+    ["記号の文字参照は取り除く", "# &copy; 2 a&nbsp;b", ["-2-a-b"]],
     ["引用やリストの中の見出しも文書順に数える", "> # x\n\n- # x\n\n# x", ["x", "x-1", "x-2"]],
   ];
   for (const [name, markdown, ids] of cases) {
