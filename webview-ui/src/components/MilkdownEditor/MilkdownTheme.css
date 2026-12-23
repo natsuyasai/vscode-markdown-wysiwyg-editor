@@ -63,6 +63,24 @@
   padding: 16px 24px;
 }
 
+/* 段落の左に出る「＋」と移動用のつまみ。既定の大きさでは左の余白（24px）に収まらず、画面の外に出る */
+.milkdown .milkdown-block-handle {
+  flex-direction: column;
+  gap: 0;
+}
+
+.milkdown .milkdown-block-handle .operation-item {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+}
+
+.milkdown .milkdown-block-handle .operation-item svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* Override VSCode default blockquote styles */
 .milkdown .ProseMirror blockquote {
   background: transparent;

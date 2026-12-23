@@ -142,12 +142,23 @@ When(
 When(
   "段落{string}の左の「＋」を押して、メニューの「表」をクリックする",
   async (_world: unknown, text: string) => {
-    // 「＋」は段落の左に出る。編集領域の余白が狭いと画面の外に出て押せないため、余白を広げる
-    editor().style.paddingLeft = "80px";
     const handle = () =>
       document.querySelector('.milkdown-block-handle[data-show="true"] .operation-item');
     await userEvent.hover(page.getByText(text, { exact: true }));
     await vi.waitFor(() => expect(handle()).not.toBeNull(), { timeout: TIMEOUT_MS });
+    // 段落の左の余白に収まっていないと、画面の外に出たり本文に重なったりする
+    await vi.waitFor(
+      () => {
+        const rect = document.querySelector(".milkdown-block-handle")?.getBoundingClientRect();
+        const textLeft = page
+          .getByText(text, { exact: true })
+          .element()
+          .getBoundingClientRect().left;
+        expect(rect?.left).toBeGreaterThanOrEqual(0);
+        expect(rect?.right).toBeLessThanOrEqual(textLeft);
+      },
+      { timeout: TIMEOUT_MS }
+    );
     await userEvent.click(handle() ?? editor());
     const table = () =>
       [...(slashMenu()?.querySelectorAll(".menu-group li") ?? [])].find(

@@ -220,6 +220,8 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         [Crepe.Feature.BlockEdit]: {
           ...editorLocale[Crepe.Feature.BlockEdit],
           buildMenu: openPickerFromTableMenu(setTablePickerAnchor),
+          // 左の余白に収める（MilkdownTheme.cssの .milkdown-block-handle を参照）
+          blockHandle: { getOffset: () => 2 },
         },
         [Crepe.Feature.CodeMirror]: {
           ...editorLocale[Crepe.Feature.CodeMirror],
