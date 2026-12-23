@@ -28,6 +28,7 @@ import {
 import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
+import { createGanttPreviewResizer } from "./ganttPreviewResizer";
 import "./MilkdownTheme.css";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
 import { tableCellClickPlugin } from "./tableCellClick";
@@ -152,6 +153,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
     let isMounted = true;
     let previewIdCounter = 0;
+    const ganttPreviewResizer = createGanttPreviewResizer(divRef.current);
 
     // 作り直しのときは、最後にエディタが知っていた前置き(フロントマター)と本文から始める（再分割はしない）
     const initialSplit =
@@ -173,7 +175,13 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
           renderPreview: (language, content, applyPreview) => {
             if (language === "mermaid") {
               const id = `inline-${Date.now()}-${previewIdCounter++}`;
-              renderMermaidPreview(content, id, themeRef.current, applyPreview);
+              renderMermaidPreview(
+                content,
+                id,
+                themeRef.current,
+                applyPreview,
+                ganttPreviewResizer
+              );
               return undefined; // 非同期処理中
             }
             if (language === "plantuml") {
@@ -260,6 +268,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       }
       clearTimeout(outputTimer);
       unregisterCollector?.();
+      ganttPreviewResizer.dispose();
       isMounted = false;
       isEditorReadyRef.current = false;
       crepeRef.current = null;

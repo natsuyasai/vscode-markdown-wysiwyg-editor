@@ -1,6 +1,5 @@
-import mermaid from "mermaid";
-import { SVG_COLOR_REPLACEMENTS, type ThemeKind } from "../../constants/themeColors";
-import { initializeMermaid } from "../../utilities/mermaidInitializer";
+import type { ThemeKind } from "../../constants/themeColors";
+import { renderMermaidDiagram } from "../../utilities/mermaidDiagram";
 import {
   PLANTUML_RESPONSE_TIMEOUT_MS,
   PLANTUML_TIMEOUT_MESSAGE,
@@ -8,6 +7,7 @@ import {
 } from "../../utilities/plantUmlCallbackManager";
 import { sanitizeDiagramSvg } from "../../utilities/sanitizeDiagramSvg";
 import { vscode } from "../../utilities/vscode";
+import { type GanttPreviewResizer, PREVIEW_PADDING_PX } from "./ganttPreviewResizer";
 
 type ApplyPreview = (result: HTMLElement | null) => void;
 
@@ -23,7 +23,7 @@ const plantUmlCallbackManager = new PlantUmlCallbackManager<
 const inFlightPlantUmlRequests = new Map<string, ApplyPreview[]>();
 
 /** ダイアグラムコンテナのスタイル */
-const DIAGRAM_CONTAINER_STYLE = "padding: 16px; background: var(--crepe-color-surface);";
+const DIAGRAM_CONTAINER_STYLE = `padding: ${PREVIEW_PADDING_PX}px; background: var(--crepe-color-surface);`;
 
 /** エラー表示のスタイル */
 const ERROR_STYLE = "color: var(--crepe-color-error, red); padding: 8px; white-space: pre-wrap;";
@@ -52,52 +52,34 @@ function createDiagramContainer(svgContent: string, additionalStyle = ""): HTMLD
 
 /**
  * Mermaidプレビューをレンダリングする
+ *
+ * @param resizer 表示幅の取得と、幅が変わったときの描き直しを行う。省略時は既定の幅で描く
  */
 export function renderMermaidPreview(
   content: string,
   id: string,
   theme: ThemeKind,
-  applyPreview: (result: HTMLElement | null) => void
+  applyPreview: ApplyPreview,
+  resizer?: GanttPreviewResizer
 ): void {
-  initializeMermaid(theme);
+  let width = 0;
+  const getDisplayWidth = () => {
+    width = resizer?.getDisplayWidth() ?? 0;
+    return width;
+  };
 
-  // Mermaid v10+では一時的なコンテナをDOMに追加する必要がある
-  const tempContainer = document.createElement("div");
-  tempContainer.id = `mermaid-container-${id}`;
-  tempContainer.style.cssText = "position: absolute; left: -9999px; visibility: hidden;";
-  document.body.appendChild(tempContainer);
-
-  mermaid
-    .render(`mermaid-${id}`, content, tempContainer)
-    .then(({ svg }) => {
-      // 一時コンテナを削除
-      tempContainer.remove();
-
-      // ダークテーマの場合、SVGの文字列を直接置換
-      let processedSvg = svg;
-      if (theme === "dark") {
-        for (const { from, to } of SVG_COLOR_REPLACEMENTS) {
-          processedSvg = processedSvg.replace(from, to);
-        }
-      }
-
-      const container = createDiagramContainer(
-        processedSvg,
-        " width: 100%; min-width: 100%; overflow-x: auto; box-sizing: border-box;"
+  renderMermaidDiagram({ code: content, id, theme, getDisplayWidth })
+    .then((diagram) => {
+      if (!diagram) return;
+      applyPreview(
+        createDiagramContainer(
+          diagram.svg,
+          " width: 100%; min-width: 100%; overflow-x: auto; box-sizing: border-box;"
+        )
       );
-
-      // SVGに適切なスタイルを適用
-      const svgElement = container.querySelector("svg");
-      if (svgElement) {
-        svgElement.style.display = "block";
-        svgElement.style.minWidth = "fit-content";
-      }
-
-      applyPreview(container);
+      resizer?.track(diagram, { content, theme, width });
     })
     .catch((err: Error) => {
-      // 一時コンテナを削除
-      tempContainer.remove();
       applyPreview(createErrorElement("Mermaid", err.message));
     });
 }

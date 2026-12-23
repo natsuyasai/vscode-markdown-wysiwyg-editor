@@ -1,16 +1,16 @@
 import { Message, PlantUmlResultMessage } from "@message/messageTypeToWebview";
 import type { Element, ElementContent } from "hast";
-import mermaid from "mermaid";
 import { FC, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Markdown, { Components, defaultUrlTransform } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
-import { SVG_COLOR_REPLACEMENTS, type ThemeKind } from "../../constants/themeColors";
+import type { ThemeKind } from "../../constants/themeColors";
+import { contentWidth, horizontalPadding, observeWidth } from "../../utilities/elementWidth";
 import { extractHeadings } from "../../utilities/extractHeadings";
 import { isDrivePath } from "../../utilities/linkTarget";
 import { markdownViewerSanitizeSchema } from "../../utilities/markdownViewerSanitizeSchema";
-import { initializeMermaid } from "../../utilities/mermaidInitializer";
+import { renderMermaidDiagram } from "../../utilities/mermaidDiagram";
 import { parseFrontmatter } from "../../utilities/parseFrontmatter";
 import {
   PLANTUML_RESPONSE_TIMEOUT_MS,
@@ -46,50 +46,69 @@ function handlePlantUmlResult(requestId: string, svg?: string, error?: string): 
   }
 }
 
+/** 図の枠の内側の幅。エラー表示中で枠が隠れていても求められるよう、親要素から計算する */
+function diagramDisplayWidth(frame: HTMLElement): number {
+  const parent = frame.parentElement;
+  return parent ? Math.floor(contentWidth(parent) - horizontalPadding(frame)) : 0;
+}
+
 // Mermaidダイアグラムコンポーネント
 const MermaidDiagram: FC<{ code: string; theme: ThemeKind }> = ({ code, theme }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const uniqueId = useId().replace(/:/g, "-");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const frame = frameRef.current;
+    if (!frame) return;
 
-    initializeMermaid(theme);
+    let drawing: AbortController | null = null;
+    // 描いたときの表示幅。まだ描き始めていないか、幅に合わせて描き直す必要がなければnull
+    let drawnWidth: number | null = null;
 
-    const tempContainer = document.createElement("div");
-    tempContainer.id = `mermaid-container-${uniqueId}`;
-    tempContainer.style.cssText = "position: absolute; left: -9999px; visibility: hidden;";
-    document.body.appendChild(tempContainer);
-
-    mermaid
-      .render(`mermaid-${uniqueId}`, code, tempContainer)
-      .then(({ svg }) => {
-        tempContainer.remove();
-
-        let processedSvg = svg;
-        if (theme === "dark") {
-          for (const { from, to } of SVG_COLOR_REPLACEMENTS) {
-            processedSvg = processedSvg.replace(from, to);
-          }
-        }
-
-        if (containerRef.current) {
-          containerRef.current.innerHTML = sanitizeDiagramSvg(processedSvg);
-        }
+    const draw = async () => {
+      drawing?.abort();
+      const { signal } = (drawing = new AbortController());
+      try {
+        const diagram = await renderMermaidDiagram({
+          code,
+          id: uniqueId,
+          theme,
+          getDisplayWidth: () => (drawnWidth = diagramDisplayWidth(frame)),
+          signal,
+        });
+        if (!diagram || signal.aborted) return;
+        if (!diagram.followsWidth) drawnWidth = null;
+        frame.innerHTML = sanitizeDiagramSvg(diagram.svg);
         setError(null);
-      })
-      .catch((err: Error) => {
-        tempContainer.remove();
-        setError(err.message);
-      });
+      } catch (err) {
+        if (signal.aborted) return;
+        drawnWidth = null;
+        frame.innerHTML = "";
+        setError((err as Error).message);
+      }
+    };
+
+    void draw();
+    const stopObserving = observeWidth(frame, () => {
+      if (drawnWidth !== null && drawnWidth !== diagramDisplayWidth(frame)) {
+        void draw();
+      }
+    });
+
+    return () => {
+      drawing?.abort();
+      stopObserving();
+    };
   }, [code, theme, uniqueId]);
 
-  if (error) {
-    return <div className="markdown-viewer-error">Mermaidの描画エラー: {error}</div>;
-  }
-
-  return <div ref={containerRef} className="markdown-viewer-diagram" />;
+  // エラーのあとにコードが直されたとき同じ枠へ描けるよう、枠は外さずに隠す
+  return (
+    <>
+      {error && <div className="markdown-viewer-error">Mermaidの描画エラー: {error}</div>}
+      <div ref={frameRef} className="markdown-viewer-diagram" hidden={error !== null} />
+    </>
+  );
 };
 
 // PlantUMLダイアグラムコンポーネント
