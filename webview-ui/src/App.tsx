@@ -3,7 +3,7 @@ import styles from "./App.module.scss";
 import { EditorToolbar } from "./components/EditorToolbar";
 import { MarkdownViewer } from "./components/MarkdownViewer";
 import { MergeConflictNotice } from "./components/MergeConflictNotice";
-import { MilkdownEditor } from "./components/MilkdownEditor";
+import { MilkdownEditor, type MilkdownEditorHandle } from "./components/MilkdownEditor";
 import { ReadingPositionKeeper } from "./components/ReadingPositionKeeper";
 import { useCustomCss } from "./hooks/useCustomCss";
 import { useExport } from "./hooks/useExport";
@@ -99,6 +99,8 @@ export default function App() {
   // 編集モードではCrepeのImageBlock.onUploadが画像処理を担当する
   useReadonlyInputGuard(readonly);
 
+  const editorRef = useRef<MilkdownEditorHandle>(null);
+
   const headerRef = useRef<HTMLElement>(null);
   useScrollPaddingTop(headerRef);
 
@@ -111,6 +113,8 @@ export default function App() {
             onReadonlyChange={setReadonly}
             themeSetting={themeSetting}
             onThemeSettingChange={handleThemeSettingChange}
+            onInsertTable={(size) => editorRef.current?.insertTable(size)}
+            onReturnToEditor={() => editorRef.current?.focus()}
           />
           {hasMergeConflict && <MergeConflictNotice onDismiss={dismissMergeConflict} />}
         </header>
@@ -120,6 +124,7 @@ export default function App() {
               <MarkdownViewer value={markdown} theme={theme} baseUri={baseUriRef.current} />
             ) : (
               <MilkdownEditor
+                ref={editorRef}
                 value={markdown}
                 onChange={setMarkdown}
                 theme={theme}
