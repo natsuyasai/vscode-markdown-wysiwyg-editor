@@ -1,5 +1,6 @@
 import mermaid from "mermaid";
-import { SVG_COLOR_REPLACEMENTS, type ThemeKind } from "@/constants/themeColors";
+import type { ThemeKind } from "@/constants/themeColors";
+import { adjustMermaidSvg } from "@/utilities/adjustMermaidSvg";
 import { initializeMermaid } from "@/utilities/mermaidInitializer";
 import { rasterizeSvgToPng } from "@/utilities/svgToPng";
 
@@ -13,7 +14,7 @@ const RENDER_WIDTH = "980px";
  *
  * 1. `initializeMermaid`でテーマに応じた設定を行う
  * 2. `mermaid.render`でSVG文字列を取得する（一時コンテナをbodyに追加し、終了後に必ず削除する）
- * 3. ダークテーマの場合は`SVG_COLOR_REPLACEMENTS`でSVG文字列を置換する
+ * 3. `adjustMermaidSvg`で配色と文字の位置を整える
  * 4. SVGを`Image`に読み込み、2倍スケールで`canvas`に描画し、PNGのdata URIを返す
  *
  * レンダリング失敗・画像読み込み失敗・canvasコンテキスト取得失敗など、
@@ -31,15 +32,7 @@ export async function renderMermaidToPng(code: string, theme: ThemeKind): Promis
 
   try {
     const { svg } = await mermaid.render(`mermaid-${id}`, code, tempContainer);
-
-    let processedSvg = svg;
-    if (theme === "dark") {
-      for (const { from, to } of SVG_COLOR_REPLACEMENTS) {
-        processedSvg = processedSvg.replace(from, to);
-      }
-    }
-
-    return await rasterizeSvgToPng(processedSvg);
+    return await rasterizeSvgToPng(adjustMermaidSvg(svg, theme));
   } catch {
     return null;
   } finally {
