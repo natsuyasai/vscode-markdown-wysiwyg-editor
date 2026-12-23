@@ -100,6 +100,7 @@ export default function App() {
   useReadonlyInputGuard(readonly);
 
   const editorRef = useRef<MilkdownEditorHandle>(null);
+  const caretRef = useRef<number | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
   useScrollPaddingTop(headerRef);
@@ -125,6 +126,7 @@ export default function App() {
             ) : (
               <MilkdownEditor
                 ref={editorRef}
+                caretRef={caretRef}
                 value={markdown}
                 onChange={setMarkdown}
                 theme={theme}

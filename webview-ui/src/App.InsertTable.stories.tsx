@@ -143,6 +143,34 @@ export const CancelAndThemeChange: Story = {
   },
 };
 
+export const KeepsCaretAcrossReadonly: Story = {
+  name: "閲覧モードから戻った直後も、最後のカーソル位置に挿入できる",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitForEditorReady(canvasElement);
+    sendInit(ORIGINAL);
+    appendTextToParagraph(await canvas.findByText("本文"), "追記");
+    await canvas.findByText("本文追記");
+
+    await toggleMode(canvasElement);
+    await waitFor(() => expect(canvasElement.querySelector(".ProseMirror")).toBeNull());
+    await toggleMode(canvasElement);
+    await waitForEditorReady(canvasElement);
+    await canvas.findByText("本文追記");
+
+    await userEvent.click(getInsertButton(canvasElement));
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(canvasElement.querySelector("table")).not.toBeNull());
+    const table = canvasElement.querySelector("table");
+    await expect(table?.compareDocumentPosition(canvas.getByText("本文追記"))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING
+    );
+    await expect(table?.compareDocumentPosition(canvas.getByText("続き"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  },
+};
+
 export const ScrollsToInsertedTable: Story = {
   name: "画面の外のカーソル位置に挿入すると、挿入した表がツールバーに隠れずに見える",
   play: async ({ canvasElement }) => {

@@ -16,6 +16,7 @@ import { replaceAll } from "@milkdown/utils";
 import {
   FC,
   type Ref,
+  type RefObject,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -92,6 +93,8 @@ export interface MilkdownEditorHandle {
 
 interface MilkdownEditorProps {
   ref?: Ref<MilkdownEditorHandle>;
+  /** 最後のカーソル位置の保存先。エディタを外している間（閲覧モード）も位置を保つため、外側から渡す */
+  caretRef?: RefObject<number | null>;
   value: string;
   onChange: (markdown: string) => void;
   theme: "light" | "dark";
@@ -103,6 +106,7 @@ interface MilkdownEditorProps {
 
 export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   ref,
+  caretRef: outerCaretRef,
   value,
   onChange,
   theme,
@@ -113,8 +117,8 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const divRef = useRef<HTMLDivElement>(null);
   const crepeRef = useRef<Crepe | null>(null);
   const isEditorReadyRef = useRef(false);
-  // 作り直す前のカーソル位置
-  const caretRef = useRef<number | null>(null);
+  const ownCaretRef = useRef<number | null>(null);
+  const caretRef = outerCaretRef ?? ownCaretRef;
   // 「/」メニューから開いた、表の大きさの選択画面の位置
   const [tablePickerAnchor, setTablePickerAnchor] = useState<AnchorRect | null>(null);
   // フロントマターは編集領域に渡さず、元の文字列のまま保持して出力のたびに先頭へ付け直す
@@ -336,7 +340,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       };
       destroyEditor().catch(console.error);
     };
-  }, [onChange, createUploadImage, theme]);
+  }, [onChange, createUploadImage, theme, caretRef]);
 
   // 外部からの値変更時にエディタを更新
   useLayoutEffect(() => {
