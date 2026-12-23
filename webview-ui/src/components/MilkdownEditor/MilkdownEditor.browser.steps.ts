@@ -148,6 +148,7 @@ When(
       throw new Error(`段落 "${paragraph}" がありません`);
     }
     const changesBefore = worldData(world).changes.length;
+    // クリックする要素は文字で特定される。遅れて表示される「/」メニューの項目名（「段落」など）と同じ本文は使わないこと
     await userEvent.click(target);
     await userEvent.keyboard(`{End}${typed}`);
     await vi.waitFor(() => expect(worldData(world).changes.length).toBeGreaterThan(changesBefore), {

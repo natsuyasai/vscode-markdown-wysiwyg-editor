@@ -137,12 +137,12 @@
   シナリオ: 入力したURLと記号は、エスケープせずに書き出す
     前提 編集モードで次のMarkdownを開く:
       """
-      段落
+      最初の段落
 
       最後
       """
-    もし 編集領域の段落"段落"の末尾に" a_b R&D https://example.com/a_b_c "と入力する
+    もし 編集領域の段落"最初の段落"の末尾に" a_b R&D https://example.com/a_b_c "と入力する
     ならば 最後の変更通知は、次の文字列で始まる:
       """
-      段落 a_b R&D https://example.com/a_b_c
+      最初の段落 a_b R&D https://example.com/a_b_c
       """
