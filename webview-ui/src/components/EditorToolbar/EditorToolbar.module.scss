@@ -11,6 +11,7 @@
   color-scheme: light;
   color: var(--toolbar-foreground);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
@@ -44,8 +45,13 @@
   font-size: 12px;
   transition: background-color 0.15s;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: var(--toolbar-control-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   &.active {

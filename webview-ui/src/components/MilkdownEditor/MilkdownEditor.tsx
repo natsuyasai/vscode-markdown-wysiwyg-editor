@@ -13,12 +13,26 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import type { Node } from "@milkdown/kit/prose/model";
 import { replaceAll } from "@milkdown/utils";
-import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  FC,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import { extractHeadings } from "../../utilities/extractHeadings";
 import { splitForEditor } from "../../utilities/parseFrontmatter";
-import { registerEditorOutputCollector } from "../../utilities/pendingEditsFlusher";
+import {
+  flushPendingEdits,
+  registerEditorOutputCollector,
+} from "../../utilities/pendingEditsFlusher";
 import { OutlineSidebar } from "../OutlineSidebar";
+import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
 import { configureSerialization } from "./configureSerialization";
 import {
   handlePlantUmlResult,
@@ -29,9 +43,12 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { createGanttPreviewResizer } from "./ganttPreviewResizer";
+import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
+import { readCaret, restoreCaret } from "./restoreCaret";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
 import { tableCellClickPlugin } from "./tableCellClick";
+import { openPickerFromTableMenu } from "./tableMenu";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
@@ -66,7 +83,15 @@ function applyExternalBody(body: string, caret: ExternalUpdateOptions["caret"]) 
   };
 }
 
+/** エディタの外（ツールバーなど）からの操作 */
+export interface MilkdownEditorHandle {
+  /** 最後のカーソル位置に空の表を入れて、先頭のセルにフォーカスを移す */
+  insertTable: (size: TableSize) => void;
+  focus: () => void;
+}
+
 interface MilkdownEditorProps {
+  ref?: Ref<MilkdownEditorHandle>;
   value: string;
   onChange: (markdown: string) => void;
   theme: "light" | "dark";
@@ -77,6 +102,7 @@ interface MilkdownEditorProps {
 }
 
 export const MilkdownEditor: FC<MilkdownEditorProps> = ({
+  ref,
   value,
   onChange,
   theme,
@@ -87,6 +113,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const divRef = useRef<HTMLDivElement>(null);
   const crepeRef = useRef<Crepe | null>(null);
   const isEditorReadyRef = useRef(false);
+  // 作り直す前のカーソル位置
+  const caretRef = useRef<number | null>(null);
+  // 「/」メニューから開いた、表の大きさの選択画面の位置
+  const [tablePickerAnchor, setTablePickerAnchor] = useState<AnchorRect | null>(null);
   // フロントマターは編集領域に渡さず、元の文字列のまま保持して出力のたびに先頭へ付け直す
   const frontmatterRef = useRef("");
   // エディタに渡した、またはエディタが出力した最後の本文（フロントマターを除く）
@@ -118,6 +148,21 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const handleHeadingClick = useCallback((id: string) => {
     scrollToHeadingInEditor(divRef.current, headingsRef.current, id);
   }, []);
+
+  const focusEditor = useCallback(() => {
+    crepeRef.current?.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+  }, []);
+
+  const insertTableAtCaret = useCallback((size: TableSize) => {
+    // 直前の入力と表の挿入を、別々に元に戻せるようにする
+    flushPendingEdits();
+    crepeRef.current?.editor.action(insertTable(size));
+  }, []);
+
+  useImperativeHandle(ref, () => ({ insertTable: insertTableAtCaret, focus: focusEditor }), [
+    insertTableAtCaret,
+    focusEditor,
+  ]);
 
   // 画像アップロード機能
   const { handleImageUploadResult, createUploadImage } = useImageUpload(baseUri);
@@ -168,6 +213,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       defaultValue: initialSplit.body,
       featureConfigs: {
         ...editorLocale,
+        [Crepe.Feature.BlockEdit]: {
+          ...editorLocale[Crepe.Feature.BlockEdit],
+          buildMenu: openPickerFromTableMenu(setTablePickerAnchor),
+        },
         [Crepe.Feature.CodeMirror]: {
           ...editorLocale[Crepe.Feature.CodeMirror],
           // 編集していないコードブロックが外部で変わっても、そこまでスクロールしない（true で既定の動作を止める）
@@ -248,6 +297,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
           }
           lastKnownBodyRef.current = latest.body;
         }
+        if (caretRef.current !== null) {
+          crepe.editor.action(restoreCaret(caretRef.current));
+        }
         lastOutputRef.current = normalizeLineEndings(crepe.getMarkdown());
         unregisterCollector = registerEditorOutputCollector(notifyOutput);
         // 初期コンテンツのシリアライズ結果（ラウンドトリップ後のMarkdown）を、フロントマターを付けて通知
@@ -262,6 +314,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       if (isEditorReadyRef.current) {
         try {
           notifyOutput();
+          caretRef.current = crepe.editor.action(readCaret);
         } catch {
           // エディタが既に破棄されている場合は取り込めない
         }
@@ -334,6 +387,21 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         }}
       />
       <OutlineSidebar headings={headings} onHeadingClick={handleHeadingClick} theme={theme} />
+      {tablePickerAnchor && (
+        <TableSizePicker
+          anchor={tablePickerAnchor}
+          onSelect={(size) => {
+            setTablePickerAnchor(null);
+            insertTableAtCaret(size);
+          }}
+          onClose={(focusMoved) => {
+            setTablePickerAnchor(null);
+            if (!focusMoved) {
+              focusEditor();
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
