@@ -63,6 +63,24 @@
   padding: 16px 24px;
 }
 
+/* 段落の左に出る「＋」と移動用のつまみ。既定の大きさでは左の余白（24px）に収まらず、画面の外に出る */
+.milkdown .milkdown-block-handle {
+  flex-direction: column;
+  gap: 0;
+}
+
+.milkdown .milkdown-block-handle .operation-item {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+}
+
+.milkdown .milkdown-block-handle .operation-item svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* Override VSCode default blockquote styles */
 .milkdown .ProseMirror blockquote {
   background: transparent;
@@ -81,28 +99,11 @@
   box-sizing: border-box;
 }
 
-/* Mermaid SVG responsive sizing */
+/* PlantUMLは枠に合わせて縮小する。Mermaidは、SVGに原寸の幅を直接指定している（mermaidDiagram.ts） */
 .milkdown .milkdown-code-block .preview-panel svg {
   max-width: 100%;
   height: auto;
   display: block;
-}
-
-/* Gantt chart specific - allow wider rendering */
-.milkdown .milkdown-code-block .preview-panel svg[id^="mermaid"][aria-roledescription="gantt"] {
-  max-width: none;
-  min-width: 100%;
-}
-
-/* Sequence diagram - ensure proper width */
-.milkdown .milkdown-code-block .preview-panel svg[id^="mermaid"][aria-roledescription="sequence"] {
-  max-width: none;
-  min-width: fit-content;
-}
-
-/* Flowchart and other diagrams */
-.milkdown .milkdown-code-block .preview-panel svg[id^="mermaid"] {
-  min-width: fit-content;
 }
 
 /* Ensure preview panel takes full width */

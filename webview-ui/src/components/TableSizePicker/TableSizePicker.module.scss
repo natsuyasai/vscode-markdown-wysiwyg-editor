@@ -1,0 +1,180 @@
+// 配色はVS Codeではなくエディタのテーマ（data-theme）に揃える
+.picker {
+  --picker-background: #ffffff;
+  --picker-foreground: #1c1c1c;
+  --picker-muted: #5f5f5f;
+  --picker-border: #c8c8c8;
+  --picker-cell: #ffffff;
+  --picker-cell-header: #e8e8e8;
+  --picker-cell-border: #a8a8a8;
+  --picker-selected: #a9cff5;
+  --picker-selected-header: #6fb0ee;
+  --picker-accent: #0066cc;
+  --picker-accent-hover: #004c99;
+  --picker-invalid: #c72e2e;
+
+  color-scheme: light;
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--picker-border);
+  border-radius: 6px;
+  background-color: var(--picker-background);
+  color: var(--picker-foreground);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+  font-size: 12px;
+}
+
+:global([data-theme="dark"]) .picker {
+  --picker-background: #252526;
+  --picker-foreground: #d1d1d1;
+  --picker-muted: #a0a0a0;
+  --picker-border: #4a4a4a;
+  --picker-cell: #252526;
+  --picker-cell-header: #3a3a3a;
+  --picker-cell-border: #6a6a6a;
+  --picker-selected: #264f78;
+  --picker-selected-header: #3a78b5;
+  --picker-accent: #0e639c;
+  --picker-accent-hover: #1177bb;
+  --picker-invalid: #f48771;
+
+  color-scheme: dark;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // 案内の文が長くなっても、画面の幅が変わらないようにする
+  width: 218px;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.row {
+  display: flex;
+}
+
+// マスの間でなぞる操作が途切れないよう、隙間はマスの内側（枠の外の余白）に作る
+.cell {
+  flex: 1;
+  height: 22px;
+  padding: 2px;
+  border: none;
+  background-color: var(--picker-cell);
+  background-clip: content-box;
+  box-shadow: none;
+  outline: none;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    display: block;
+    box-sizing: border-box;
+    height: 100%;
+    border: 1px solid var(--picker-cell-border);
+    border-radius: 2px;
+  }
+
+  &.header {
+    background-color: var(--picker-cell-header);
+  }
+
+  &[aria-selected="true"] {
+    background-color: var(--picker-selected);
+
+    &::before {
+      border-color: var(--picker-accent);
+    }
+  }
+
+  &.header[aria-selected="true"] {
+    background-color: var(--picker-selected-header);
+  }
+
+  &:focus-visible::before {
+    outline: 2px solid var(--picker-foreground);
+    outline-offset: -1px;
+  }
+}
+
+.message {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
+.fields {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 52px;
+  padding: 3px 4px;
+  border: 1px solid var(--picker-cell-border);
+  border-radius: 4px;
+  background-color: var(--picker-background);
+  color: var(--picker-foreground);
+  font-size: 12px;
+
+  &:focus {
+    outline: 1px solid var(--picker-accent);
+    outline-offset: -1px;
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--picker-invalid);
+    outline-color: var(--picker-invalid);
+  }
+}
+
+.submit {
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: var(--picker-accent);
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: var(--picker-accent-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--picker-foreground);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.note {
+  margin: 0;
+  color: var(--picker-muted);
+  font-size: 11px;
+  text-align: center;
+}

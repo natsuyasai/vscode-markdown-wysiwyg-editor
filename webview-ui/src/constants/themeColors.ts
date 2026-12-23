@@ -43,6 +43,42 @@ export const MERMAID_DARK_COLORS = {
   activationBkgColor: "#4a4a4a",
   activationBorderColor: "#6a6a6a",
   sequenceNumberColor: "#e0e0e0",
+  // 円グラフ・マインドマップ・タイムライン・カンバンなどの系列用。
+  // 既定値はほぼ黒の色を含むため、背景とも隣同士とも見分けられ、上の文字も読める色にする
+  cScale0: "#274b70",
+  cScale1: "#60301f",
+  cScale2: "#28494d",
+  cScale3: "#592f4c",
+  cScale4: "#364a28",
+  cScale5: "#3c3966",
+  cScale6: "#5b3a0c",
+  cScale7: "#1b4457",
+  cScale8: "#67333c",
+  cScale9: "#244a38",
+  cScale10: "#51355e",
+  cScale11: "#48421b",
+  scaleLabelColor: "#e0e0e0",
+  // 円グラフ用。透けると系列の色が背景に近づき、凡例の色とも食い違う
+  pieOpacity: "1",
+  // 円グラフは1番から使うため12番も要るが、Mermaidは11番までしか作らず、12個目が白くなる
+  pie12: "#274b70",
+  pieStrokeColor: "#1e1e1e",
+  pieOuterStrokeColor: "#1e1e1e",
+  // gitGraph用。未指定だと系列の色を明るくした色になり、ブランチ名が読みにくい
+  git1: "#8e4931",
+  git2: "#0f6d69",
+  git3: "#8a4074",
+  git4: "#456b2e",
+  git5: "#59539f",
+  git6: "#805506",
+  git7: "#076985",
+  gitBranchLabel1: "#e0e0e0",
+  gitBranchLabel2: "#e0e0e0",
+  gitBranchLabel3: "#e0e0e0",
+  gitBranchLabel4: "#e0e0e0",
+  gitBranchLabel5: "#e0e0e0",
+  gitBranchLabel6: "#e0e0e0",
+  gitBranchLabel7: "#e0e0e0",
 } as const;
 
 /** ライトテーマ用のMermaidカラー設定 */

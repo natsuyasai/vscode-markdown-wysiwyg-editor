@@ -5,6 +5,8 @@
   grid-template-areas:
     "toolbar"
     "content";
+  // 本文が短くても、本文の領域を画面の下端まで広げる（「/」メニューが領域の下端で切れないように）
+  min-height: 100vh;
 }
 
 .toolbar {

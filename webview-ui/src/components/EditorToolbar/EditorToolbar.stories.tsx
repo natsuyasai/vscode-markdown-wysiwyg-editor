@@ -5,6 +5,10 @@ import { EditorToolbar } from "@/components/EditorToolbar";
 const meta: Meta<typeof EditorToolbar> = {
   title: "Components/EditorToolbar",
   component: EditorToolbar,
+  args: {
+    onInsertTable: fn(),
+    onReturnToEditor: fn(),
+  },
   parameters: {
     layout: "centered",
   },
@@ -201,4 +205,53 @@ export const LightEditorOnDarkVsCode: Story = {
   name: "VS Codeがダークでもエディタのライトに揃う",
   decorators: mismatchedVsCodeTheme("light"),
   play: assertToolbarColors("rgb(255, 255, 255)", "rgb(28, 28, 28)"),
+};
+
+export const InsertTable: Story = {
+  args: {
+    readonly: false,
+    onReadonlyChange: fn(),
+    themeSetting: "auto",
+    onThemeSettingChange: fn(),
+  },
+  name: "表を挿入",
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole("button", { name: "表を挿入" });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+
+    // もう一度押すと閉じて、編集に戻る
+    await userEvent.click(button);
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByRole("dialog")).toBeVisible();
+    await userEvent.click(button);
+    await expect(canvas.queryByRole("dialog")).toBeNull();
+    await expect(args.onReturnToEditor).toHaveBeenCalledTimes(1);
+
+    // ほかの操作に移ったときは、フォーカスを奪わない
+    await userEvent.click(button);
+    await userEvent.click(canvas.getByRole("combobox"));
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull());
+    await expect(canvas.getByRole("combobox")).toHaveFocus();
+    await expect(args.onReturnToEditor).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(button);
+    await userEvent.click(canvas.getByRole("gridcell", { name: "3行 × 4列" }));
+    await expect(args.onInsertTable).toHaveBeenCalledTimes(1);
+    await expect(args.onInsertTable).toHaveBeenCalledWith({ rows: 3, columns: 4 });
+    await expect(canvas.queryByRole("dialog")).toBeNull();
+  },
+};
+
+export const InsertTableReadonly: Story = {
+  args: {
+    readonly: true,
+    onReadonlyChange: fn(),
+    themeSetting: "auto",
+    onThemeSettingChange: fn(),
+  },
+  name: "閲覧モードでは表を挿入できない",
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("button", { name: "表を挿入" })).toBeDisabled();
+  },
 };
