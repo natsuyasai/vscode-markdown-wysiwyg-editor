@@ -72,6 +72,34 @@ function centerStateLabels(root: Element): boolean {
 }
 
 /**
+ * 枠の外に置かれた作業名を、枠の外用の色と揃え方にする。
+ *
+ * Mermaidは、位置を除外日（excludes）を除いた枠の終わりで決める一方、色と揃え方は除外日を含む終わりで決める。
+ * そのため除外日の直前に終わる作業では、枠の中用の白い文字が枠からはみ出し、背景に溶けることがある。
+ */
+function fixGanttOutsideLabels(root: Element): boolean {
+  const bars = new Map([...root.querySelectorAll("rect.task")].map((bar) => [bar.id, bar]));
+  let changed = false;
+  for (const label of root.querySelectorAll("text.taskText:not(.vertText)")) {
+    const bar = bars.get(label.id.replace(/-text$/, ""));
+    if (!bar) continue;
+
+    const x = Number(label.getAttribute("x"));
+    const left = Number(bar.getAttribute("x"));
+    const right = left + Number(bar.getAttribute("width"));
+    if (x >= left && x <= right) continue;
+
+    const outside = x > right ? "taskTextOutsideRight" : "taskTextOutsideLeft";
+    const classes = [...label.classList].map((name) =>
+      name === "taskText" ? outside : name.replace(/^taskText(?=\d+$)/, "taskTextOutside")
+    );
+    label.setAttribute("class", classes.join(" "));
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * `mermaid.render`が出力したSVG文字列の、テーマ設定では直せない見た目を整える。
  *
  * 画面表示では、このあと`sanitizeDiagramSvg`を通すこと。
@@ -82,6 +110,9 @@ export function adjustMermaidSvg(svg: string, theme: ThemeKind): string {
 
   if (diagramType.startsWith("state")) {
     svg = editSvg(svg, centerStateLabels);
+  }
+  if (diagramType === "gantt") {
+    svg = editSvg(svg, fixGanttOutsideLabels);
   }
   if (theme !== "dark") {
     return svg;

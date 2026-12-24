@@ -171,6 +171,42 @@ describe("adjustMermaidSvg", () => {
     });
   });
 
+  describe("ガントチャート", () => {
+    const task = (id: string, textX: number, className: string) =>
+      `<rect id="m-${id}" x="100" width="60" class="task task0"></rect>` +
+      `<text id="m-${id}-text" x="${textX}" class="${className}">${id}</text>`;
+    const classOf = (root: Element, id: string) =>
+      root.querySelector(`[id="m-${id}-text"]`)?.getAttribute("class");
+
+    it.each(["light", "dark"] as const)(
+      "%sで、枠の外に置かれた作業名を、枠の外用の色と揃え方にする",
+      (theme) => {
+        const svg = svgOf(
+          "gantt",
+          task("right", 165, "taskText taskText0  critText0 width-77") +
+            task("left", 95, "clickable taskText taskText3  width-77")
+        );
+        const root = parse(adjustMermaidSvg(svg, theme));
+        expect(classOf(root, "right")).toBe(
+          "taskTextOutsideRight taskTextOutside0 critText0 width-77"
+        );
+        expect(classOf(root, "left")).toBe(
+          "clickable taskTextOutsideLeft taskTextOutside3 width-77"
+        );
+      }
+    );
+
+    it("枠の中の作業名と、はじめから枠の外用の作業名、縦線の名前は変えない", () => {
+      const svg = svgOf(
+        "gantt",
+        task("inside", 130, "taskText taskText0  width-22") +
+          task("outside", 165, "taskTextOutsideRight taskTextOutside0  width-132") +
+          task("vert", 165, "taskText taskText0  vertText width-22")
+      );
+      expect(adjustMermaidSvg(svg, "light")).toBe(svg);
+    });
+  });
+
   it.each([
     ["サンキー図", sankey],
     ["C4図", c4],
