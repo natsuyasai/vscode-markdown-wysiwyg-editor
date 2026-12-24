@@ -93,6 +93,19 @@ Then(
   }
 );
 
+Then("枠の外の作業名はすべて枠に重ならない", (world: QuickPickleWorldInterface) => {
+  const host = hostOf(world);
+  const overlapped = [...host.querySelectorAll(OUTSIDE_LABELS)].filter((label) => {
+    const bar = host.querySelector(`[id="${label.id.replace(/-text$/, "")}"]`);
+    if (!bar) {
+      throw new Error(`作業名「${label.textContent}」の枠がありません`);
+    }
+    const [text, frame] = [label.getBoundingClientRect(), bar.getBoundingClientRect()];
+    return text.left < frame.right && text.right > frame.left;
+  });
+  expect(overlapped.map((label) => label.id)).toEqual([]);
+});
+
 Then("枠の外の作業名はすべて背景の上で読める", (world: QuickPickleWorldInterface) => {
   const unreadable = [...hostOf(world).querySelectorAll(OUTSIDE_LABELS)]
     .map((label) => ({
