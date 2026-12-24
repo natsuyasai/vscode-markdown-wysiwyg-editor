@@ -91,6 +91,23 @@ export const MERMAID_LIGHT_COLORS = {
 } as const;
 
 /**
+ * ダークテーマ用に、Mermaidのスタイルへ追加するCSS。
+ *
+ * ガントチャートの枠に収まらない作業名は枠の外に描かれるが、Mermaidは進行中とリンク付きの作業名を、
+ * 枠の上に載せる前提の濃い色で塗るため、暗い背景に溶ける。
+ * 枠の中の作業名と色の変数を共有しており、themeVariablesでは枠の外だけを変えられない。
+ */
+export const MERMAID_DARK_CSS = `
+  [class*="activeText"]:is(.taskTextOutsideLeft, .taskTextOutsideRight):not(.vertText),
+  [class*="activeCritText"]:is(.taskTextOutsideLeft, .taskTextOutsideRight):not(.vertText) {
+    fill: ${MERMAID_DARK_COLORS.textColor} !important;
+  }
+  .clickable:is(.taskTextOutsideLeft, .taskTextOutsideRight):not(.vertText) {
+    fill: #81b1db !important;
+  }
+`;
+
+/**
  * テーマに応じたMermaidカラー設定を取得する
  */
 export function getMermaidThemeColors(theme: ThemeKind) {
