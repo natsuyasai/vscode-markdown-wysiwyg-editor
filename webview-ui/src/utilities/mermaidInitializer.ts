@@ -1,5 +1,10 @@
 import mermaid from "mermaid";
-import { getMermaidThemeColors, MERMAID_THEME, type ThemeKind } from "../constants/themeColors";
+import {
+  getMermaidThemeColors,
+  MERMAID_DARK_CSS,
+  MERMAID_THEME,
+  type ThemeKind,
+} from "../constants/themeColors";
 
 /**
  * Mermaidをテーマに応じた設定で初期化する
@@ -32,5 +37,6 @@ export function initializeMermaid(theme: ThemeKind): void {
       noteFontFamily: "inherit",
     },
     themeVariables: themeColors,
+    themeCSS: theme === "dark" ? MERMAID_DARK_CSS : "",
   });
 }
