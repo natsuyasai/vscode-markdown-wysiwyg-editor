@@ -8,7 +8,7 @@ import {
   commitPendingInput,
   registerPendingEditsFlusher,
 } from "../utilities/pendingEditsFlusher";
-import { mergeUserEdits } from "../utilities/threeWayMerge";
+import { mergeDocumentEdits } from "../utilities/threeWayMerge";
 import { vscode } from "../utilities/vscode";
 
 /** 編集が止まってから拡張機能へ反映するまでの待ち時間（ms） */
@@ -78,7 +78,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
       return original;
     }
     // エディタの出力だけから取り除く。両方に同じ処理をして、未編集領域の差分をゼロにする
-    return mergeUserEdits(
+    return mergeDocumentEdits(
       original,
       removeEditorArtifacts(baseline),
       removeEditorArtifacts(markdownRef.current)

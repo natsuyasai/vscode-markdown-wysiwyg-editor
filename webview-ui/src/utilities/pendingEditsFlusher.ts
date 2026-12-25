@@ -6,7 +6,7 @@
  * 後続のメッセージが処理される。
  *
  * 未反映の編集は3段階で待っている:
- * 0. 入力欄（HTMLのソース）の内容が、確定されるのを待っている（commitPendingInput で確定する）
+ * 0. 入力欄（フロントマターの表と、HTMLのソース）の内容が、確定されるのを待っている（commitPendingInput で確定する）
  * 1. エディタが、変更をMarkdownにして通知するのを待っている（collectEditorOutput で取り込む）
  * 2. useMarkdownSync が、更新メッセージを送るのを待っている（flushPendingEdits で送る）
  */

@@ -1,5 +1,6 @@
 import { diffIndices } from "node-diff3";
 import { alignMarkdownBlocks, type BlockPair } from "./alignMarkdownBlocks";
+import { joinFrontmatter, splitForEditor } from "./parseFrontmatter";
 
 /**
  * baseline→originalの行アライメント（正規化差分の対応関係）を表すセグメント
@@ -263,6 +264,22 @@ export function mergeUserEdits(original: string, baseline: string, current: stri
   const mergedBody = mergeBodies(originalTail.body, baselineTail.body, currentTail.body);
   const tail = currentTail.tail === baselineTail.tail ? originalTail.tail : currentTail.tail;
   return mergedBody + tail;
+}
+
+/**
+ * フロントマターの編集も含めて `mergeUserEdits` を行う
+ *
+ * フロントマターは正規化されないため、変わっていればcurrentのものをそのまま使い、本文だけをマージする。
+ * まとめてマージすると、区切りの `---` が、正規化で `---` になった本文の水平線などと対応付けられてしまう。
+ */
+export function mergeDocumentEdits(original: string, baseline: string, current: string): string {
+  const baselineParts = splitForEditor(baseline);
+  const currentParts = splitForEditor(current);
+  if (baselineParts.prefix === currentParts.prefix) {
+    return mergeUserEdits(original, baseline, current);
+  }
+  const body = mergeUserEdits(splitForEditor(original).body, baselineParts.body, currentParts.body);
+  return joinFrontmatter(currentParts.prefix, body);
 }
 
 /** 末尾の改行の連なりと、それを除いた本体に分ける */

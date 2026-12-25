@@ -180,3 +180,14 @@ Then("HTMLの編集欄は空で、フォーカスがある", async () => {
   await expect.element(source(), WAIT).toHaveValue("");
   await expect.element(source(), WAIT).toHaveFocus();
 });
+
+When(
+  "HTMLの編集欄を開いたまま、フロントマターの{string}に{string}と入力し、編集欄を{string}にする",
+  async (_world: unknown, name: string, text: string, html: string) => {
+    // 別のウィンドウへ移っている間は、フォーカスが外れても編集欄を閉じない。その間に両方へ入力した状態にする
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await userEvent.fill(page.getByRole("textbox", { name, exact: true }), text);
+    hasFocus.mockRestore();
+    (source().element() as HTMLTextAreaElement).value = html;
+  }
+);

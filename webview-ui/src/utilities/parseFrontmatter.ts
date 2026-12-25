@@ -60,6 +60,13 @@ export function splitForEditor(markdown: string): { prefix: string; body: string
   return { prefix: raw + leadingBlankLines, body: body.slice(leadingBlankLines.length) };
 }
 
+/** `splitForEditor` で分けたフロントマターと本文をつなぐ */
+export function joinFrontmatter(prefix: string, body: string): string {
+  // 閉じの区切りで終わる文書では、そのままつなぐと「---本文」になり、フロントマターとして読めなくなる
+  const needsNewline = prefix !== "" && !prefix.endsWith("\n") && body !== "";
+  return prefix + (needsNewline ? "\n" : "") + body;
+}
+
 /**
  * Markdown文字列先頭のYAMLフロントマターを検出してパースする
  * - パースに失敗した場合、または結果がプレーンオブジェクトでない場合は
