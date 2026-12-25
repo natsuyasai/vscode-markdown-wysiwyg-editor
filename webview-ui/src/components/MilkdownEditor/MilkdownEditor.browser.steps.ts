@@ -427,14 +427,27 @@ Then(
 
 // --- 表のセル ---
 
+/**
+ * セルの最後の行の高さでクリックする
+ *
+ * 隣のセルが2行になるとセルの中央は文字の下になる。文字の下のクリックで、Linuxは行末に、
+ * Windowsは横の位置に近い文字にカーソルを置くため、OSによって結果が変わる。
+ */
 async function clickTableCell(nth: number, place: string): Promise<void> {
   const cell = [...editorRoot().querySelectorAll<HTMLElement>("th, td")].at(nth - 1);
   if (!cell) {
     throw new Error(`${String(nth)}番目のセルがありません`);
   }
-  const { width, height } = cell.getBoundingClientRect();
+  const { width, top } = cell.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  const lastLine = [...range.getClientRects()].filter((rect) => rect.width > 0).at(-1);
+  if (!lastLine) {
+    throw new Error(`${String(nth)}番目のセルに文字がありません`);
+  }
   const places: Record<string, number> = { 左端: 4, 中央: width / 2, 右端: width - 4 };
-  await userEvent.click(cell, { position: { x: places[place], y: height / 2 } });
+  const y = (lastLine.top + lastLine.bottom) / 2 - top;
+  await userEvent.click(cell, { position: { x: places[place], y } });
 }
 
 When(

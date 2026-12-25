@@ -118,4 +118,25 @@ describe("文中のHTML", () => {
 
     expect(dom.querySelector("[data-html-revealed]")).toBeNull();
   });
+
+  it.each(["前後\n", "前後\n\n別の段落の<b>中</b>\n"])(
+    "タグの表示が変わらなければ、クリックやフォーカスの移動でトランザクションを出さない: %j",
+    async (markdown) => {
+      const dom = await open(markdown);
+      const dispatch = vi.spyOn(viewOf(crepe), "dispatch");
+      const activeElement = vi.spyOn(document, "activeElement", "get").mockReturnValue(dom);
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+      dom.dispatchEvent(new Event("focusin", { bubbles: true }));
+      await settle();
+      dom.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      dom.dispatchEvent(new Event("pointerup", { bubbles: true }));
+      await settle();
+      activeElement.mockRestore();
+      dom.dispatchEvent(new Event("focusout", { bubbles: true }));
+      await settle();
+
+      expect(dispatch).not.toHaveBeenCalled();
+    }
+  );
 });

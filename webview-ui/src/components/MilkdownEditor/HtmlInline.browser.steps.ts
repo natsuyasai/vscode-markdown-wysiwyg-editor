@@ -54,17 +54,6 @@ When("HTMLの編集中に段落{string}の先頭にカーソルを置く", async
   await userEvent.keyboard("{Home}");
 });
 
-When(
-  "HTMLの編集中に{string}と、間を空けて1つずつ入力する",
-  async (_world: unknown, keys: string) => {
-    for (const key of keys.match(/\{[^}]*>\}.*?\{\/[^}]*\}|\{[^}]*\}|[^{]/g) ?? []) {
-      await userEvent.keyboard(key);
-      // カーソルの移動は、キー入力とは別のタイミングでエディタに伝わる
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    }
-  }
-);
-
 When("見えているHTMLのタグ{string}をクリックする", async (_world: unknown, text: string) => {
   await expect.poll(visibleTags, WAIT).toContain(text);
   const tag = selectAll<HTMLElement>("[data-html-inline]").find(
