@@ -41,10 +41,18 @@ export interface FrontmatterEditorProps {
   /** 確定した編集を反映したprefix。フロントマターがなくなったら空文字列 */
   onChange: (nextPrefix: string) => void;
   theme: "light" | "dark";
+  /** フロントマターがないとき、追加のボタンを出すか */
+  canCreate?: boolean;
 }
 
 /** 本文の上に置く、フロントマターの編集領域 */
-export const FrontmatterEditor: FC<FrontmatterEditorProps> = ({ ref, prefix, onChange, theme }) => {
+export const FrontmatterEditor: FC<FrontmatterEditorProps> = ({
+  ref,
+  prefix,
+  onChange,
+  theme,
+  canCreate = true,
+}) => {
   const panelId = useId();
   const messageId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -302,19 +310,21 @@ export const FrontmatterEditor: FC<FrontmatterEditorProps> = ({ ref, prefix, onC
           </div>
         </section>
       ) : (
-        <button
-          type="button"
-          data-focus-id={CREATE_ID}
-          className={styles.create}
-          onClick={() => {
-            setIsKeptOpen(true);
-            setIsOpen(true);
-            setIsAdding(true);
-          }}
-        >
-          <span className="codicon codicon-add" aria-hidden="true" />
-          フロントマターを追加
-        </button>
+        canCreate && (
+          <button
+            type="button"
+            data-focus-id={CREATE_ID}
+            className={styles.create}
+            onClick={() => {
+              setIsKeptOpen(true);
+              setIsOpen(true);
+              setIsAdding(true);
+            }}
+          >
+            <span className="codicon codicon-add" aria-hidden="true" />
+            フロントマターを追加
+          </button>
+        )
       )}
     </div>
   );

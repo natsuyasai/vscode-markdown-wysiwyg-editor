@@ -17,6 +17,16 @@
   padding: 8px 24px 0;
   background-color: var(--frontmatter-background);
   color: var(--frontmatter-foreground);
+  // body（VS CodeのUI）のフォントがない場所でも、閲覧モードの本文と同じ書体にする
+  font-family: var(
+    --vscode-font-family,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    sans-serif
+  );
   font-size: 13px;
 
   &[data-theme="dark"] {
@@ -37,6 +47,7 @@
 
   // VS Codeが既定で付ける見た目に左右されないよう、部品ごとに指定する
   button {
+    font-family: inherit;
     font-size: 12px;
     cursor: pointer;
 
