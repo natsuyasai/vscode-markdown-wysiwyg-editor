@@ -1,0 +1,324 @@
+// 配色はVS Codeではなくエディタのテーマ（data-theme）に揃える
+.editor {
+  --frontmatter-background: #ffffff;
+  --frontmatter-foreground: #1c1c1c;
+  --frontmatter-muted: #5f5f5f;
+  --frontmatter-border: #e1e4e8;
+  --frontmatter-heading: #f7f7f7;
+  --frontmatter-control-border: #a8a8a8;
+  --frontmatter-control: #f0f0f0;
+  --frontmatter-control-hover: #e0e0e0;
+  --frontmatter-active: #0066cc;
+  --frontmatter-focus: #0066cc;
+  --frontmatter-invalid: #c72e2e;
+
+  color-scheme: light;
+  box-sizing: border-box;
+  padding: 8px 24px 0;
+  background-color: var(--frontmatter-background);
+  color: var(--frontmatter-foreground);
+  // body（VS CodeのUI）のフォントがない場所でも、閲覧モードの本文と同じ書体にする
+  font-family: var(
+    --vscode-font-family,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    sans-serif
+  );
+  font-size: 13px;
+
+  &[data-theme="dark"] {
+    --frontmatter-background: #1a1a1a;
+    --frontmatter-foreground: #d1d1d1;
+    --frontmatter-muted: #a0a0a0;
+    --frontmatter-border: #3c3c3c;
+    --frontmatter-heading: #2d2d2d;
+    --frontmatter-control-border: #6a6a6a;
+    --frontmatter-control: #2d2d2d;
+    --frontmatter-control-hover: #3a3a3a;
+    --frontmatter-active: #264f78;
+    --frontmatter-focus: #6bb3ff;
+    --frontmatter-invalid: #f48771;
+
+    color-scheme: dark;
+  }
+
+  // VS Codeが既定で付ける見た目に左右されないよう、部品ごとに指定する
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--frontmatter-focus);
+      outline-offset: 1px;
+    }
+
+    &:disabled,
+    &[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
+.region {
+  border: 1px solid var(--frontmatter-border);
+  border-radius: 6px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 8px;
+}
+
+.toggle,
+.create,
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--frontmatter-foreground);
+
+  &:hover:not(:disabled) {
+    background-color: var(--frontmatter-control-hover);
+  }
+}
+
+.toggle {
+  font-weight: 600;
+}
+
+.create {
+  color: var(--frontmatter-muted);
+}
+
+.views {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.view {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: var(--frontmatter-control);
+  color: var(--frontmatter-foreground);
+
+  &:hover:not([aria-disabled="true"]) {
+    background-color: var(--frontmatter-control-hover);
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--frontmatter-active);
+    color: #ffffff;
+  }
+}
+
+.panel {
+  padding: 4px 8px 8px;
+}
+
+.tableScroll {
+  margin-bottom: 4px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 3px 6px;
+    border: 1px solid var(--frontmatter-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: var(--frontmatter-heading);
+    font-weight: 600;
+  }
+
+  th:first-child {
+    width: 28%;
+    min-width: 120px;
+  }
+
+  th:last-child {
+    width: 24px;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 80px;
+  height: 24px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--frontmatter-foreground);
+  font-family: inherit;
+  font-size: 13px;
+
+  &:hover {
+    border-color: var(--frontmatter-control-border);
+  }
+
+  &:focus {
+    border-color: var(--frontmatter-focus);
+    outline: 1px solid var(--frontmatter-focus);
+    outline-offset: -1px;
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--frontmatter-invalid);
+    outline-color: var(--frontmatter-invalid);
+  }
+
+  &::placeholder {
+    color: var(--frontmatter-muted);
+  }
+}
+
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  max-width: 100%;
+
+  // 追加ボタンだけの項目には枠を付けない
+  &:has(input) {
+    border-radius: 4px;
+    background-color: var(--frontmatter-control);
+  }
+
+  .input {
+    width: auto;
+    min-width: 48px;
+    max-width: 100%;
+    field-sizing: content;
+  }
+}
+
+.actions {
+  width: 24px;
+  white-space: nowrap;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--frontmatter-foreground);
+
+  &:hover:not(:disabled) {
+    background-color: var(--frontmatter-control-hover);
+  }
+}
+
+.readonly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+
+  .textButton {
+    border: 1px solid var(--frontmatter-border);
+    padding: 1px 6px;
+  }
+}
+
+.readonlyText {
+  padding: 3px 7px;
+  color: var(--frontmatter-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--frontmatter-control-border);
+  border-radius: 4px;
+  background-color: var(--frontmatter-background);
+  color: var(--frontmatter-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+
+  &:focus {
+    border-color: var(--frontmatter-focus);
+    outline: 1px solid var(--frontmatter-focus);
+    outline-offset: -1px;
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--frontmatter-invalid);
+    outline-color: var(--frontmatter-invalid);
+  }
+}
+
+.yamlMessage p {
+  margin: 4px 0 0;
+}
+
+.error {
+  color: var(--frontmatter-invalid);
+  font-size: 12px;
+}
+
+.note {
+  margin: 0;
+  color: var(--frontmatter-muted);
+  font-size: 12px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

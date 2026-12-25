@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeUserEdits } from "@/utilities/threeWayMerge";
+import { mergeDocumentEdits, mergeUserEdits } from "@/utilities/threeWayMerge";
 
 describe("mergeUserEdits", () => {
   it("baselineとcurrentが同一（ユーザー編集なし）の場合はoriginalをそのまま返す", () => {
@@ -243,6 +243,53 @@ describe("mergeUserEdits", () => {
     const current = "https://example.com/a_b\n\n- a!\n";
     expect(mergeUserEdits(original, baseline, current)).toBe(
       "https\\://example.com/a\\_b\n\n- a!\n"
+    );
+  });
+});
+
+describe("mergeDocumentEdits", () => {
+  const prefixes = [
+    "",
+    "---\na: 1\n---\n\n",
+    "---\na: 1\nb:\n  - x\n---\n",
+    "---\nt: z\n---\n\n\n",
+  ];
+  const bodies = [
+    ["* x\n* y\n", "- x\n- y\n"],
+    ["T\n===\n\nb", "# T\n\nb\n"],
+    ["***\n\nq\n", "---\n\nq\n"],
+    ["\n\nhello", "hello\n"],
+    ["", ""],
+  ];
+
+  it("フロントマターだけを変えたら、正規化される本文も含めて、本文は元の文字列のまま残る", () => {
+    for (const before of prefixes) {
+      for (const after of prefixes) {
+        for (const [original, baseline] of bodies) {
+          // 直後の空行はフロントマター側に含まれるため、元の本文の先頭の空行は対象にしない
+          const body = before === "" ? original : original.trimStart();
+          expect(mergeDocumentEdits(before + body, before + baseline, after + baseline)).toBe(
+            after + body
+          );
+        }
+      }
+    }
+  });
+
+  it("フロントマターと本文を両方変えたら、変えた行だけが変わる", () => {
+    expect(
+      mergeDocumentEdits(
+        "---\na: 1\n---\n\n* x\n* y\n",
+        "---\na: 1\n---\n\n- x\n- y\n",
+        "---\na: 2\n---\n\n- x\n- z\n"
+      )
+    ).toBe("---\na: 2\n---\n\n* x\n- z\n");
+  });
+
+  it("閉じの区切りで終わる文書に本文を足せる", () => {
+    const original = "---\na: 1\n---";
+    expect(mergeDocumentEdits(original, original, `${original}\n本文\n`)).toBe(
+      `${original}\n本文\n`
     );
   });
 });

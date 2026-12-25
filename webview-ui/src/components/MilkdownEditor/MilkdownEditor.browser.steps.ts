@@ -230,13 +230,24 @@ Then("編集領域の段落は次の順に並んでいる:", (_world: unknown, t
   expect(paragraphs).toEqual(table.hashes().map((row) => row.text));
 });
 
+/**
+ * 本文の変更だけを数える。カーソルの飾りは、本文の外（フロントマターの領域）の表示が変わって
+ * selectionchange が起きただけでも、同じ位置に描き直される
+ */
+function countContentMutations(records: MutationRecord[]): number {
+  return records.filter(
+    ({ target }) =>
+      !(target instanceof Element && target.classList.contains("prosemirror-virtual-cursor"))
+  ).length;
+}
+
 When(
   "外部から次のMarkdownに更新される:",
   async (world: QuickPickleWorldInterface, markdown: DocString) => {
     const state = worldData(world);
     let mutations = 0;
     const observer = new MutationObserver((records) => {
-      mutations += records.length;
+      mutations += countContentMutations(records);
     });
     observer.observe(editorRoot(), {
       subtree: true,
@@ -251,7 +262,7 @@ When(
     });
     // 通知後にDOMへ反映される分も拾うため、1フレーム待つ
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    state.domMutationsDuringUpdate = mutations + observer.takeRecords().length;
+    state.domMutationsDuringUpdate = mutations + countContentMutations(observer.takeRecords());
     observer.disconnect();
   }
 );

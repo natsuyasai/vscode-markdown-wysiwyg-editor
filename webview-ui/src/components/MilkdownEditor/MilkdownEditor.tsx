@@ -27,11 +27,13 @@ import {
 } from "react";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import { extractHeadings } from "../../utilities/extractHeadings";
-import { splitForEditor } from "../../utilities/parseFrontmatter";
+import { joinFrontmatter, splitForEditor } from "../../utilities/parseFrontmatter";
 import {
   flushPendingEdits,
   registerEditorOutputCollector,
+  registerPendingInputCommitter,
 } from "../../utilities/pendingEditsFlusher";
+import { FrontmatterEditor, type FrontmatterEditorHandle } from "../FrontmatterEditor";
 import { OutlineSidebar } from "../OutlineSidebar";
 import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
 import { configureSerialization } from "./configureSerialization";
@@ -54,6 +56,11 @@ import { openPickerFromTableMenu } from "./tableMenu";
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n/g, "\n");
+}
+
+/** 先頭が区切りの行なのに、フロントマターとして読めない文書か（不正なYAML、閉じ忘れ、水平線） */
+function startsWithDelimiter(markdown: string): boolean {
+  return /^---[ \t]*(?:\n|$)/.test(markdown);
 }
 
 /** 編集が止まってから、変更をMarkdownにして通知するまでの待ち時間（ms） */
@@ -121,8 +128,17 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const caretRef = outerCaretRef ?? ownCaretRef;
   // 「/」メニューから開いた、表の大きさの選択画面の位置
   const [tablePickerAnchor, setTablePickerAnchor] = useState<AnchorRect | null>(null);
-  // フロントマターは編集領域に渡さず、元の文字列のまま保持して出力のたびに先頭へ付け直す
-  const frontmatterRef = useRef("");
+  // フロントマターは編集領域（Crepe）に渡さず、上の専用の領域で編集する。
+  // 元の文字列のまま保持し、エディタの出力のたびに先頭へ付け直す
+  const [frontmatter, setFrontmatter] = useState(
+    () => splitForEditor(normalizeLineEndings(value)).prefix
+  );
+  const frontmatterRef = useRef(frontmatter);
+  const frontmatterEditorRef = useRef<FrontmatterEditorHandle>(null);
+  // 最初の読み込みが済むまでは、フロントマターの変更を本文と合わせて通知できない
+  const [isLoaded, setIsLoaded] = useState(false);
+  // 通知待ちの本文の編集を、すぐに通知する
+  const notifyOutputRef = useRef<() => void>(() => undefined);
   // エディタに渡した、またはエディタが出力した最後の本文（フロントマターを除く）
   const lastKnownBodyRef = useRef<string | null>(null);
   // エディタが最後に出力したMarkdown（読み込み直後のシリアライズ結果か、最後に通知した本文）
@@ -140,6 +156,25 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   readonlyRef.current = readonly;
   themeRef.current = theme;
   onContentLoadedRef.current = onContentLoaded;
+
+  const replaceFrontmatter = useCallback((prefix: string) => {
+    frontmatterRef.current = prefix;
+    setFrontmatter(prefix);
+  }, []);
+
+  const handleFrontmatterChange = (prefix: string) => {
+    notifyOutputRef.current();
+    replaceFrontmatter(prefix);
+    const body = lastOutputRef.current ?? "";
+    // valueの変更を外部の更新と取り違えて、本文を置き換えないようにする
+    lastKnownBodyRef.current = body;
+    onChange(joinFrontmatter(prefix, body));
+  };
+
+  useEffect(
+    () => registerPendingInputCommitter(() => frontmatterEditorRef.current?.commitPendingInput()),
+    []
+  );
 
   // markdownからリアルタイムに見出しを抽出（フロントマターは編集領域に表示しないので対象外）
   const headings = useMemo(() => extractHeadings(splitForEditor(value).body), [value]);
@@ -209,8 +244,8 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       lastKnownBodyRef.current === null
         ? splitForEditor(initialValueRef.current)
         : { prefix: frontmatterRef.current, body: lastKnownBodyRef.current };
-    const initialValue = initialSplit.prefix + initialSplit.body;
-    frontmatterRef.current = initialSplit.prefix;
+    const initialValue = joinFrontmatter(initialSplit.prefix, initialSplit.body);
+    replaceFrontmatter(initialSplit.prefix);
     lastKnownBodyRef.current = initialSplit.body;
     const crepe = new Crepe({
       root: divRef.current,
@@ -269,8 +304,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       }
       lastOutputRef.current = body;
       lastKnownBodyRef.current = body;
-      onChange(frontmatterRef.current + body);
+      onChange(joinFrontmatter(frontmatterRef.current, body));
     };
+    notifyOutputRef.current = notifyOutput;
     const docChangePlugin = createDocChangePlugin(() => {
       if (crepeRef.current !== crepe) {
         // 初期化中か破棄後（ユーザーの編集ではない）
@@ -297,7 +333,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         const latestValue = normalizeLineEndings(valueRef.current);
         if (latestValue !== initialValue) {
           const latest = splitForEditor(latestValue);
-          frontmatterRef.current = latest.prefix;
+          replaceFrontmatter(latest.prefix);
           if (latest.body !== initialSplit.body) {
             crepe.editor.action(replaceAll(latest.body, true));
           }
@@ -309,7 +345,10 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         lastOutputRef.current = normalizeLineEndings(crepe.getMarkdown());
         unregisterCollector = registerEditorOutputCollector(notifyOutput);
         // 初期コンテンツのシリアライズ結果（ラウンドトリップ後のMarkdown）を、フロントマターを付けて通知
-        onContentLoadedRef.current?.(frontmatterRef.current + lastOutputRef.current);
+        onContentLoadedRef.current?.(
+          joinFrontmatter(frontmatterRef.current, lastOutputRef.current)
+        );
+        setIsLoaded(true);
       }
     };
 
@@ -342,7 +381,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       };
       destroyEditor().catch(console.error);
     };
-  }, [onChange, createUploadImage, theme, caretRef]);
+  }, [onChange, createUploadImage, theme, caretRef, replaceFrontmatter]);
 
   // 外部からの値変更時にエディタを更新
   useLayoutEffect(() => {
@@ -353,7 +392,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
     // 内部変更の場合はスキップ（最後に知っている値と同じ場合）
     const normalizedValue = normalizeLineEndings(value);
-    if (normalizedValue === frontmatterRef.current + (lastKnownBodyRef.current ?? "")) {
+    if (
+      normalizedValue === joinFrontmatter(frontmatterRef.current, lastKnownBodyRef.current ?? "")
+    ) {
       return;
     }
 
@@ -361,7 +402,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     isHistoryUpdateRef.current = false;
     try {
       const next = splitForEditor(normalizedValue);
-      frontmatterRef.current = next.prefix;
+      replaceFrontmatter(next.prefix);
       // フロントマターだけが変わった場合は本文を置き換えない（カーソル位置を保つ）
       if (next.body !== lastKnownBodyRef.current) {
         crepeRef.current.editor.action(applyExternalBody(next.body, caret));
@@ -369,11 +410,11 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       }
       // 外部から与えた内容の読み込み完了として、フロントマターを付けたシリアライズ結果（ラウンドトリップ後のMarkdown）を通知
       lastOutputRef.current = normalizeLineEndings(crepeRef.current.getMarkdown());
-      onContentLoadedRef.current?.(frontmatterRef.current + lastOutputRef.current);
+      onContentLoadedRef.current?.(joinFrontmatter(next.prefix, lastOutputRef.current));
     } catch (error) {
       console.error("Failed to update editor content:", error);
     }
-  }, [value]);
+  }, [value, replaceFrontmatter]);
 
   // readonly状態の変更を監視
   useLayoutEffect(() => {
@@ -383,13 +424,24 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   }, [readonly]);
 
   return (
-    <div style={{ width: "100%", height: "100%" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}>
+      {!readonly && (
+        <div inert={!isLoaded}>
+          <FrontmatterEditor
+            ref={frontmatterEditorRef}
+            prefix={frontmatter}
+            theme={theme}
+            canCreate={!startsWithDelimiter(value)}
+            onChange={handleFrontmatterChange}
+          />
+        </div>
+      )}
       <div
         ref={divRef}
         data-theme={theme}
         style={{
           width: "100%",
-          height: "100%",
+          flex: "1 0 auto",
         }}
       />
       <OutlineSidebar headings={headings} onHeadingClick={handleHeadingClick} theme={theme} />

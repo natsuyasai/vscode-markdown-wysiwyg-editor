@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseFrontmatter, splitFrontmatter } from "@/utilities/parseFrontmatter";
+import { joinFrontmatter, parseFrontmatter, splitFrontmatter } from "@/utilities/parseFrontmatter";
 
 describe("parseFrontmatter", () => {
   it("フラットなkey-value（文字列・数値・真偽値）を正しくパースし、contentからブロックを除去する", () => {
@@ -145,5 +145,17 @@ describe("splitFrontmatter", () => {
       data: { title: "a" },
       body: "",
     });
+  });
+});
+
+describe("joinFrontmatter", () => {
+  it("本文の前に付ける", () => {
+    expect(joinFrontmatter("---\na: 1\n---\n\n", "本文\n")).toBe("---\na: 1\n---\n\n本文\n");
+    expect(joinFrontmatter("", "本文")).toBe("本文");
+  });
+
+  it("閉じの区切りの後ろに改行がなければ、本文があるときだけ補う", () => {
+    expect(joinFrontmatter("---\na: 1\n---", "本文")).toBe("---\na: 1\n---\n本文");
+    expect(joinFrontmatter("---\na: 1\n---", "")).toBe("---\na: 1\n---");
   });
 });
