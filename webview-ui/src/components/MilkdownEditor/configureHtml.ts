@@ -3,8 +3,15 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { createHtmlBlockPlugin, openHtmlOnEnter } from "./htmlBlockView";
 import { htmlInlinePlugin, moveAroundHtml, prepareComposition } from "./htmlInlinePlugin";
 import { htmlInputPlugin, revertHtmlInput } from "./htmlInputPlugin";
+import { readSelectionBeforeKey } from "./selectionSync";
 
-const KEY_HANDLERS = [revertHtmlInput, openHtmlOnEnter, moveAroundHtml, prepareComposition];
+const KEY_HANDLERS = [
+  readSelectionBeforeKey,
+  revertHtmlInput,
+  openHtmlOnEnter,
+  moveAroundHtml,
+  prepareComposition,
+];
 
 function handleKeyDown(view: EditorView, event: KeyboardEvent): boolean {
   return KEY_HANDLERS.some((handle) => handle(view, event));

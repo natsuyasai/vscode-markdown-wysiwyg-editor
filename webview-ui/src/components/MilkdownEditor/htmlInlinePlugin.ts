@@ -15,6 +15,7 @@ import { $prose } from "@milkdown/utils";
 import { findChangedBlocks, forEachBlock, type Range, replaceDecorations } from "./changedBlocks";
 import { findInlineHtml, type InlineHtmlNode, isHtmlBlock, shift } from "./htmlInline";
 import { HTML_NODE, isHtmlEdit } from "./replaceHtml";
+import { readSelectionFromDom } from "./selectionSync";
 
 interface InlineHtmlState {
   /** タグを表示しているノードの位置 */
@@ -92,6 +93,10 @@ function changeRevealed(
     }
   }
   return old.length === 0 ? decorations : decorations.remove(old).add(doc, next);
+}
+
+function isSame(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+  return a.size === b.size && [...a].every((position) => b.has(position));
 }
 
 /**
@@ -280,7 +285,14 @@ export const htmlInlinePlugin: MilkdownPlugin = $prose(() => {
     },
     view: (view) => {
       const refresh = () => {
-        if (!view.isDestroyed) {
+        if (view.isDestroyed) {
+          return;
+        }
+        // 表示を変えると、カーソルがエディタの状態に合わせ直される。先に利用者の動かした位置を取り込む
+        readSelectionFromDom(view);
+        const { doc, selection } = view.state;
+        const revealed = hasFocus ? findTouched(doc, selection) : new Set<number>();
+        if (!isSame(key.getState(view.state)?.revealed ?? new Set(), revealed)) {
           view.dispatch(view.state.tr.setMeta(key, REFRESH));
         }
       };

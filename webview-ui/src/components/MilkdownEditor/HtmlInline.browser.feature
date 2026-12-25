@@ -50,8 +50,8 @@
       <u-x>未知</u-x>と<kbd>Ctrl</kbd>
       """
     もし 文中のHTMLの文字"Ctrl"をクリックする
-    かつ HTMLの編集中に"{End}"と、間を空けて1つずつ入力する
-    かつ HTMLの編集中に"{ArrowLeft}{ArrowLeft}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{End}"とキー入力する
+    かつ HTMLの編集中に"{ArrowLeft}{ArrowLeft}"とキー入力する
     かつ HTMLの編集中に"+C"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
       """
@@ -64,9 +64,9 @@
       前<kbd>C</kbd>後
       """
     もし HTMLの編集中に段落"前C後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"{ArrowRight}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{ArrowRight}"とキー入力する
     ならば 見えているHTMLのタグは"<kbd>,</kbd>"である
-    もし HTMLの編集中に"{ArrowRight}{ArrowRight}x{ArrowRight}{ArrowRight}{ArrowRight}y"と、間を空けて1つずつ入力する
+    もし HTMLの編集中に"{ArrowRight}{ArrowRight}x{ArrowRight}{ArrowRight}{ArrowRight}y"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
       """
       前<kbd>xC</kbd>y後
@@ -78,7 +78,7 @@
       前<kbd>Ctrl</kbd>後
       """
     もし HTMLの編集中に段落"前Ctrl後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"<キー>"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"<キー>"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
       """
       <結果>
@@ -97,7 +97,7 @@
       前<kbd>Ctrl</kbd>後
       """
     もし HTMLの編集中に段落"前Ctrl後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"{Shift>}{ArrowRight}{/Shift}{Shift>}{ArrowRight}{/Shift}{Shift>}{ArrowRight}{/Shift}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{Shift>}{ArrowRight}{/Shift}{Shift>}{ArrowRight}{/Shift}{Shift>}{ArrowRight}{/Shift}"とキー入力する
     ならば 見えているHTMLのタグは"<kbd>,</kbd>"である
     もし HTMLの編集中に"{Delete}"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
@@ -111,7 +111,7 @@
       前<kbd>C</kbd>後
       """
     もし HTMLの編集中に段落"前C後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"{ArrowRight}{ArrowRight}x"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{ArrowRight}{ArrowRight}x"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
       """
       前<kbd>xC</kbd>後
@@ -139,9 +139,9 @@
       末尾
       """
     もし HTMLの編集中に段落"前Ctrl後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"{Shift>}{End}{/Shift}{Control>}c{/Control}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{Shift>}{End}{/Shift}{Control>}c{/Control}"とキー入力する
     かつ HTMLの編集中に段落"末尾"をクリックする
-    かつ HTMLの編集中に"{End}{Control>}v{/Control}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{End}{Control>}v{/Control}"とキー入力する
     ならば HTMLの編集後の文書は次のとおりになる:
       """
       前<kbd class="a">Ctrl</kbd>後
@@ -182,7 +182,7 @@
       前<kbd>C</kbd>後
       """
     もし HTMLの編集中に段落"前C後"の先頭にカーソルを置く
-    かつ HTMLの編集中に"{ArrowRight}{ArrowRight}{Enter}"と、間を空けて1つずつ入力する
+    かつ HTMLの編集中に"{ArrowRight}{ArrowRight}{Enter}"とキー入力する
     ならば HTMLの編集欄に次の内容が表示される:
       """
       <kbd>

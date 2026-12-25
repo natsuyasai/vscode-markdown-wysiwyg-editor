@@ -52,6 +52,7 @@ import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
+import { selectionSyncPlugin } from "./selectionSync";
 import { addHtmlMenuItem, combineMenus, openPickerFromTableMenu } from "./slashMenu";
 import { tableCellClickPlugin } from "./tableCellClick";
 
@@ -326,7 +327,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
 
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
-      crepe.editor.use(tableCellClickPlugin).use(docChangePlugin);
+      crepe.editor.use(tableCellClickPlugin).use(selectionSyncPlugin).use(docChangePlugin);
       configureHtml(crepe.editor, () => baseUriRef.current);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
