@@ -1,15 +1,11 @@
 import { Message, PlantUmlResultMessage } from "@message/messageTypeToWebview";
 import type { Element, ElementContent } from "hast";
 import { FC, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import Markdown, { Components, defaultUrlTransform } from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
+import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ThemeKind } from "../../constants/themeColors";
 import { contentWidth, horizontalPadding, observeWidth } from "../../utilities/elementWidth";
 import { extractHeadings } from "../../utilities/extractHeadings";
-import { isDrivePath } from "../../utilities/linkTarget";
-import { markdownViewerSanitizeSchema } from "../../utilities/markdownViewerSanitizeSchema";
 import { renderMermaidDiagram } from "../../utilities/mermaidDiagram";
 import { parseFrontmatter } from "../../utilities/parseFrontmatter";
 import {
@@ -22,6 +18,7 @@ import { remarkPandocMath } from "../../utilities/remarkPandocMath";
 import { sanitizeDiagramSvg } from "../../utilities/sanitizeDiagramSvg";
 import { vscode } from "../../utilities/vscode";
 import { OutlineSidebar } from "../OutlineSidebar";
+import { SanitizedMarkdown } from "../SanitizedMarkdown";
 import { CodeBlock } from "./CodeBlock";
 import { FrontmatterTable } from "./FrontmatterTable";
 import { isMathLanguage, MathFormula } from "./MathFormula";
@@ -169,25 +166,6 @@ const PlantUmlDiagram: FC<{ code: string }> = ({ code }) => {
   );
 };
 
-/**
- * URLスキームの許可判定を含むカスタムurlTransform
- * デフォルトのurlTransformに加えて、vscode-webview:スキームと、リンクのドライブ文字で始まるパスを許可
- */
-function customUrlTransform(url: string, key: string): string {
-  if (url.startsWith("vscode-webview:") || (key === "href" && isDrivePath(url))) {
-    return url;
-  }
-  return defaultUrlTransform(url);
-}
-
-/**
- * `/…`、`\…`（UNCを含む）、`C:\…` / `C:/…` のような絶対パスか
- * Markdownの解析で、先頭のバックスラッシュは `%5C` にエンコードされて渡ってくる
- */
-function isAbsolutePath(src: string): boolean {
-  return /^([\\/]|%5C|[A-Za-z]:[\\/])/i.test(src);
-}
-
 /** codeのclassから言語名を取り出す。"c++" や "objective-c" の記号を含め、"{1,3}" などの付加情報は除く */
 function codeLanguage(node: Element): string {
   const classNames = node.properties.className;
@@ -240,30 +218,7 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({ value, theme, baseUri 
     };
   }, [handleExtensionMessage]);
 
-  // 画像パスを解決する
-  const resolveImagePath = useCallback(
-    (src: string): string => {
-      if (!src) return src;
-      // 外部URL、data URL、vscode-webviewスキーム等はそのまま
-      if (
-        src.startsWith("http://") ||
-        src.startsWith("https://") ||
-        src.startsWith("data:") ||
-        src.startsWith("vscode-webview:")
-      ) {
-        return src;
-      }
-      // 相対パスの場合はbaseUriで解決。絶対パスは拡張機能が表示用URIへ変換する（変換されなかったものは編集モードと同じく触らない）
-      if (baseUri && !isAbsolutePath(src)) {
-        const normalizedBaseUri = baseUri.endsWith("/") ? baseUri : `${baseUri}/`;
-        return `${normalizedBaseUri}${src}`;
-      }
-      return src;
-    },
-    [baseUri]
-  );
-
-  // カスタムコンポーネント（resolveImagePathとthemeが変わった時のみ再生成）
+  // カスタムコンポーネント（themeが変わった時のみ再生成）
   const components: Components = useMemo(() => {
     return {
       pre: ({ node, children, ...props }) => {
@@ -302,25 +257,20 @@ export const MarkdownViewer: FC<MarkdownViewerProps> = ({ value, theme, baseUri 
         }
         return <code {...props}>{children}</code>;
       },
-      img: ({ src, alt, ...props }) => {
-        const resolvedSrc = resolveImagePath(src ?? "");
-        return <img src={resolvedSrc} alt={alt ?? ""} {...props} />;
-      },
     };
-  }, [resolveImagePath, theme]);
+  }, [theme]);
 
   return (
     <div className="markdown-viewer-wrapper">
       <div className="markdown-viewer" data-theme={theme} ref={contentRef}>
         {frontmatter && <FrontmatterTable data={frontmatter} />}
-        <Markdown
+        <SanitizedMarkdown
+          baseUri={baseUri}
           remarkPlugins={[remarkGfm, remarkPandocMath, remarkHeadingIds]}
-          rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownViewerSanitizeSchema]]}
           components={components}
-          urlTransform={customUrlTransform}
         >
           {content}
-        </Markdown>
+        </SanitizedMarkdown>
       </div>
       <OutlineSidebar headings={headings} onHeadingClick={handleHeadingClick} theme={theme} />
     </div>
