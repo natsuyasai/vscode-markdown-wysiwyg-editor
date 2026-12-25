@@ -1,6 +1,7 @@
+import type {} from "@vitest/browser-playwright";
 import { type DataTable, Then, When } from "quickpickle";
 import { expect, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 
 const WAIT = { timeout: 2_500 };
 
@@ -126,4 +127,17 @@ Then("文中のHTMLの画像は{string}である", async (_world: unknown, sourc
 
 Then("編集領域にHTMLのノードはない", () => {
   expect(selectAll("[data-type=html]")).toHaveLength(0);
+});
+
+When("IMEで{string}を変換中にする", async (_world: unknown, text: string) => {
+  await cdp().send("Input.imeSetComposition", {
+    text,
+    selectionStart: text.length,
+    selectionEnd: text.length,
+  });
+});
+
+When("IMEの変換を{string}で確定する", async (_world: unknown, text: string) => {
+  await cdp().send("Input.insertText", { text });
+  await new Promise((resolve) => setTimeout(resolve, 100));
 });
