@@ -1,7 +1,7 @@
 import type { Crepe } from "@milkdown/crepe";
 import { parserCtx } from "@milkdown/kit/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createHtmlReplacement } from "@/components/MilkdownEditor/replaceHtmlBlock";
+import { createHtmlReplacement } from "@/components/MilkdownEditor/replaceHtml";
 import { createCrepeForTest, load, viewOf } from "@/test/crepeForTest";
 
 describe("HTMLブロックの置き換え", () => {

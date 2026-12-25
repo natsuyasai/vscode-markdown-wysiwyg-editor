@@ -3,7 +3,7 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import type { EditorState, Transaction } from "@milkdown/kit/prose/state";
 import { openHtmlEditor } from "./HtmlNodeView";
 import { insertBlock } from "./insertBlock";
-import { EMPTY_HTML, HTML_NODE } from "./replaceHtmlBlock";
+import { EMPTY_HTML, HTML_NODE } from "./replaceHtml";
 
 /** カーソルのある場所に空のHTMLブロックを入れる。戻り値の `position` は、入れたHTMLの位置 */
 export function createInsertHtmlTransaction(state: EditorState): {

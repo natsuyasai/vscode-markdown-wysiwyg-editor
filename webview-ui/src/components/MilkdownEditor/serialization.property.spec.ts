@@ -10,6 +10,7 @@ import {
   saveAfter,
   viewOf,
 } from "../../test/crepeForTest";
+import { configureHtml } from "./configureHtml";
 
 /**
  * 実際のエディタ（Crepe）の書き出しが満たす性質
@@ -78,7 +79,7 @@ describe("書き出しのプロパティ", { timeout: 120_000 }, () => {
   let crepe: Crepe;
 
   beforeAll(async () => {
-    crepe = await createCrepeForTest();
+    crepe = await createCrepeForTest((editor) => configureHtml(editor, () => ""));
   });
 
   afterAll(async () => {
@@ -155,6 +156,54 @@ describe("書き出しのプロパティ", { timeout: 120_000 }, () => {
         }
       ),
       { numRuns: 50 }
+    );
+  });
+
+  const inlineHtmlArbitrary = fc
+    .array(
+      fc.constantFrom(
+        "語",
+        "a ",
+        " **b** ",
+        "<kbd>",
+        "</kbd>",
+        '<b class="x">',
+        "</b>",
+        "<mark>",
+        "<BR/>",
+        "<br>",
+        '<img  src="a.png" />',
+        "<!-- c -->"
+      ),
+      { minLength: 1, maxLength: 8 }
+    )
+    .map((parts) => `文${parts.join("")}字`);
+  const htmlBlockArbitrary = fc.constantFrom(
+    "<div>\n  <b>a</b>\n</div>",
+    "<details>\n<summary>s</summary>",
+    "</details>",
+    "<!-- a\n\nb -->",
+    '<img src="a.png" width="3">',
+    "<DIV  class=a\tdata-x='1'>&amp;</DIV>",
+    "<style>\n.a { color: red }\n\n.b {}\n</style>"
+  );
+
+  it("HTMLを含む文書は、編集しなければ変わらず、別の段落の編集ではHTMLが変わらない", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.oneof(inlineHtmlArbitrary, htmlBlockArbitrary), {
+          minLength: 1,
+          maxLength: 5,
+        }),
+        (blocks) => {
+          const original = `${["TARGET", ...blocks].join("\n\n")}\n`;
+          expect(roundtrip(crepe, original)).toBe(original);
+          expect(saveAfter(crepe, original, () => insertAfter(crepe, "TARGET", "!"))).toBe(
+            original.replace("TARGET", "TARGET!")
+          );
+        }
+      ),
+      { numRuns: 100 }
     );
   });
 

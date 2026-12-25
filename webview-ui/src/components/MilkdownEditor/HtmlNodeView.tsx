@@ -1,23 +1,29 @@
 import type { Node } from "@milkdown/kit/prose/model";
-import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
+import { NodeSelection, Selection, type Transaction } from "@milkdown/kit/prose/state";
 import type { Decoration, EditorView, NodeView } from "@milkdown/kit/prose/view";
 import { createRoot } from "react-dom/client";
 import { classifyHtmlBlock } from "../../utilities/classifyHtmlBlock";
 import { HTML_PREVIEW_ATTRIBUTE } from "../../utilities/headingElements";
+import { type InlineHtmlKind, parseTag, renameTag } from "../../utilities/inlineHtml";
 import { SanitizedMarkdown } from "../SanitizedMarkdown";
+import { findPartner } from "./htmlInline";
 import {
   createHtmlReplacement,
   draftValue,
   EMPTY_HTML,
   HTML_NODE,
+  isBesideContent,
+  markHtmlEdit,
   sourceOf,
-} from "./replaceHtmlBlock";
+} from "./replaceHtml";
 
 export interface HtmlNodeViewOptions {
   /** 文書のディレクトリ。エディタを作った後に分かることがあるため、描画のたびに取得する */
   getBaseUri: () => string;
   parse: (markdown: string) => Node | undefined;
 }
+
+type HtmlKind = "block" | InlineHtmlKind;
 
 interface Content {
   dom: HTMLElement;
@@ -26,9 +32,11 @@ interface Content {
 
 /** 編集中のソース */
 interface Editing {
-  textarea: HTMLTextAreaElement;
+  field: HTMLInputElement | HTMLTextAreaElement;
   /** 編集を始めたときのノードの値 */
   original: string;
+  /** 対応するタグの、同じ段落の中での相対位置 */
+  partnerOffset?: number;
 }
 
 /** 開いている編集欄。フォーカスが必要なため、エディタごとに1つだけ */
@@ -39,15 +47,15 @@ export function getEditingHtmlView(view: EditorView): HtmlNodeView | undefined {
   return activeViews.get(view);
 }
 
-/** `position` にあるHTMLブロックのソース編集を始める */
+/** `position` にあるHTMLのソース編集を始める */
 export function openHtmlEditor(view: EditorView, position: number): boolean {
   const dom = view.nodeDOM(position);
   return (dom && viewsByDom.get(dom)?.startEditing()) ?? false;
 }
 
 /** ソースを文字列のまま表示する要素 */
-function createSourceElement(html: string, tagName: "div" | "span", attribute: string): Content {
-  const dom = document.createElement(tagName);
+function createSourceElement(html: string, attribute: string): Content {
+  const dom = document.createElement("div");
   dom.setAttribute(attribute, "");
   dom.textContent = html;
   return { dom };
@@ -70,24 +78,37 @@ function createBlockContent(html: string, baseUri: string): Content {
     case "preview":
       return createPreview(html, baseUri);
     case "fragment":
-      return createSourceElement(html, "div", "data-html-fragment");
+      return createSourceElement(html, "data-html-fragment");
     case "source":
-      return createSourceElement(html, "div", "data-html-source");
+      return createSourceElement(html, "data-html-source");
   }
 }
 
-export function isMarkedAsBlock(decorations: readonly Decoration[]): boolean {
-  return decorations.some(({ spec }) => (spec as { htmlBlock?: boolean }).htmlBlock === true);
+interface HtmlSpec {
+  htmlBlock?: boolean;
+  htmlInline?: InlineHtmlKind;
+  htmlRevealed?: boolean;
 }
 
-/** HTMLの表示。ブロックのHTMLは描画結果を表示し、その場でソースを編集できる */
+function readSpec(decorations: readonly Decoration[]): { kind: HtmlKind; isRevealed: boolean } {
+  const spec = Object.assign(
+    {},
+    ...decorations.map((decoration) => decoration.spec as HtmlSpec)
+  ) as HtmlSpec;
+  return {
+    kind: spec.htmlBlock ? "block" : (spec.htmlInline ?? "label"),
+    isRevealed: spec.htmlRevealed ?? false,
+  };
+}
+
+/** HTMLの表示。描画結果かタグを表示し、その場でソースを編集できる */
 export class HtmlNodeView implements NodeView {
   readonly dom = document.createElement("span");
   readonly #view: EditorView;
   readonly #getPos: () => number | undefined;
   readonly #options: HtmlNodeViewOptions;
   #node: Node;
-  #isBlock: boolean;
+  #kind: HtmlKind;
   #content: Content | undefined;
   #editing: Editing | undefined;
   /** 編集途中のソースを文書へ反映している間の、反映する値 */
@@ -100,12 +121,14 @@ export class HtmlNodeView implements NodeView {
     decorations: readonly Decoration[],
     options: HtmlNodeViewOptions
   ) {
+    const { kind, isRevealed } = readSpec(decorations);
     this.#node = node;
     this.#view = view;
     this.#getPos = getPos;
-    this.#isBlock = isMarkedAsBlock(decorations);
+    this.#kind = kind;
     this.#options = options;
     this.dom.setAttribute("data-type", HTML_NODE);
+    this.dom.toggleAttribute("data-html-revealed", isRevealed);
     viewsByDom.set(this.dom, this);
     this.#render();
   }
@@ -122,26 +145,29 @@ export class HtmlNodeView implements NodeView {
     if (next.type !== this.#node.type) {
       return false;
     }
-    const isBlock = isMarkedAsBlock(decorations);
+    const { kind, isRevealed } = readSpec(decorations);
     const isSameValue = next.attrs.value === this.#value;
     const canKeep = this.#editing
       ? isSameValue || next.attrs.value === this.#syncingValue
-      : isSameValue && isBlock === this.#isBlock;
+      : isSameValue && kind === this.#kind;
     if (!canKeep) {
       // 編集中でも、外部で変わった内容を優先して作り直す
       return false;
     }
     this.#node = next;
-    this.#isBlock = isBlock;
+    this.#kind = kind;
+    this.dom.toggleAttribute("data-html-revealed", isRevealed);
     return true;
   }
 
-  /** 中の部品（編集欄、ボタン、リンク、折りたたみ）の操作を、エディタに処理させない */
+  /** 中の部品（編集欄、ボタン、タグ、折りたたみ）の操作を、エディタに処理させない */
   stopEvent(event: Event): boolean {
+    if (event instanceof KeyboardEvent) {
+      return true;
+    }
     return (
-      event instanceof KeyboardEvent ||
-      (event.target instanceof Element &&
-        event.target.closest("textarea, button, summary") !== null)
+      event.target instanceof Element &&
+      event.target.closest("textarea, input, button, summary, [data-html-inline]") !== null
     );
   }
 
@@ -155,25 +181,36 @@ export class HtmlNodeView implements NodeView {
     if (this.#editing || !this.#view.editable || position === undefined) {
       return false;
     }
-    const textarea = document.createElement("textarea");
-    textarea.setAttribute("aria-label", "HTMLのソース");
-    textarea.spellcheck = false;
-    textarea.rows = 1;
-    textarea.value = sourceOf(this.#value);
-    textarea.addEventListener("keydown", this.#handleKeyDown);
-    textarea.addEventListener("blur", this.#handleBlur);
-
-    this.#editing = { textarea, original: this.#value };
+    const { state } = this.#view;
+    const partner = findPartner(state.doc, position);
+    const field = this.#createField(isBesideContent(state, position));
+    this.#editing = {
+      field,
+      original: this.#value,
+      partnerOffset: partner === undefined ? undefined : partner - position,
+    };
     activeViews.set(this.#view, this);
     this.#content?.destroy?.();
     this.#content = undefined;
-    this.dom.replaceChildren(textarea);
+    this.dom.replaceChildren(field);
 
-    const { state } = this.#view;
     this.#view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, position)));
-    textarea.focus();
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
     return true;
+  }
+
+  #createField(isSingleLine: boolean): Editing["field"] {
+    const field = document.createElement(isSingleLine ? "input" : "textarea");
+    if (field instanceof HTMLTextAreaElement) {
+      field.rows = 1;
+    }
+    field.setAttribute("aria-label", "HTMLのソース");
+    field.spellcheck = false;
+    field.value = sourceOf(this.#value);
+    field.addEventListener("keydown", this.#handleKeyDown);
+    field.addEventListener("blur", this.#handleBlur);
+    return field;
   }
 
   /** 編集欄を開いたまま、入力した内容を文書へ反映する */
@@ -182,21 +219,21 @@ export class HtmlNodeView implements NodeView {
     if (!this.#editing || position === undefined) {
       return;
     }
-    const { textarea, original } = this.#editing;
+    const { field, original } = this.#editing;
     const { state } = this.#view;
     const value =
-      textarea.value === sourceOf(original)
-        ? original
-        : draftValue(state, position, textarea.value);
+      field.value === sourceOf(original) ? original : draftValue(state, position, field.value);
     if (value === this.#value) {
       return;
     }
+    const tr = state.tr.setNodeAttribute(position, "value", value);
+    this.#renamePartner(tr, position, value, this.#editing);
     this.#syncingValue = value;
-    this.#view.dispatch(state.tr.setNodeAttribute(position, "value", value));
+    this.#view.dispatch(markHtmlEdit(tr));
     this.#syncingValue = undefined;
   }
 
-  /** 編集を終える。`focusEditor` なら、編集したブロックを選択してエディタにフォーカスを戻す */
+  /** 編集を終える。`focusEditor` なら、編集したHTMLを選択してエディタにフォーカスを戻す */
   finishEditing({ commit, focusEditor }: { commit: boolean; focusEditor: boolean }): void {
     const editing = this.#stopEditing();
     const position = this.#getPos();
@@ -204,43 +241,81 @@ export class HtmlNodeView implements NodeView {
       return;
     }
     this.#render();
-    const source = commit ? editing.textarea.value : sourceOf(editing.original);
     if (focusEditor) {
       this.#view.focus();
     }
-    this.#replaceWith(source, editing.original, position, focusEditor);
+    const source = commit ? editing.field.value : sourceOf(editing.original);
+    const { tr, end } = this.#createChange(source, editing, position);
+    if (focusEditor) {
+      tr.setSelection(selectionAt(tr, position, end));
+    }
+    if (tr.docChanged || tr.selectionSet) {
+      this.#view.dispatch(markHtmlEdit(tr));
+    }
   }
 
-  #replaceWith(source: string, original: string, position: number, select: boolean): void {
+  #createChange(
+    source: string,
+    editing: Editing,
+    position: number
+  ): { tr: Transaction; end: number } {
     const { state } = this.#view;
-    let { tr } = state;
-    let end = position + this.#node.nodeSize;
+    const { original } = editing;
+    const { tr } = state;
     if (source.trim() === "" && original === EMPTY_HTML) {
       // 挿入したHTMLに何も入力しなかった。挿入する前の空の段落に戻して、続けて入力できるようにする
       const { $from } = NodeSelection.create(state.doc, position);
       tr.replaceWith($from.before(), $from.after(), $from.parent.type.create());
-      end = position;
-    } else if (source !== "" && source === sourceOf(original)) {
+      return { tr, end: position };
+    }
+    if (source !== "" && source === sourceOf(original)) {
       if (this.#value !== original) {
         tr.setNodeAttribute(position, "value", original);
+        this.#renamePartner(tr, position, original, editing);
       }
-    } else {
-      const replacement = createHtmlReplacement(state, position, source, this.#options.parse);
-      tr = replacement.tr;
-      end = replacement.to;
+      return { tr, end: position + 1 };
     }
-    if (select) {
-      // 空にしたときは、元の位置が文書の外になることがある
-      const isStillHtml =
-        end > position && end <= position + 2 && tr.doc.nodeAt(position)?.type.name === HTML_NODE;
-      tr.setSelection(
-        isStillHtml
-          ? NodeSelection.create(tr.doc, position)
-          : Selection.near(tr.doc.resolve(end), -1)
-      );
+
+    const replacement = createHtmlReplacement(state, position, source, this.#options.parse);
+    const partner = this.#partnerPosition(editing, position);
+    if (partner !== undefined && replacement.to === position) {
+      // 片方を消したら、もう片方も消す
+      const mapped = replacement.tr.mapping.map(partner, 1);
+      replacement.tr.delete(mapped, mapped + 1);
+      return { tr: replacement.tr, end: position - (partner < position ? 1 : 0) };
     }
-    if (tr.docChanged || tr.selectionSet) {
-      this.#view.dispatch(tr);
+    const next = replacement.to === position + 1 ? replacement.tr.doc.nodeAt(position) : undefined;
+    if (next?.type.name === HTML_NODE) {
+      this.#renamePartner(replacement.tr, position, next.attrs.value as string, editing);
+    }
+    return { tr: replacement.tr, end: replacement.to };
+  }
+
+  #partnerPosition({ partnerOffset }: Editing, position: number): number | undefined {
+    if (partnerOffset === undefined) {
+      return undefined;
+    }
+    const partner = position + partnerOffset;
+    const { doc } = this.#view.state;
+    const $partner = partner > 0 && partner < doc.content.size ? doc.resolve(partner) : undefined;
+    const isTag =
+      $partner?.sameParent(doc.resolve(position)) &&
+      $partner.nodeAfter?.type.name === HTML_NODE &&
+      parseTag($partner.nodeAfter.attrs.value as string)?.isClosing === partnerOffset > 0;
+    return isTag ? partner : undefined;
+  }
+
+  /** 開始・終了タグの組が崩れないよう、対応するタグの名前を `value` に合わせる */
+  #renamePartner(tr: Transaction, position: number, value: string, editing: Editing): void {
+    const partner = this.#partnerPosition(editing, position);
+    const tag = parseTag(value);
+    if (partner === undefined || !tag || tag.isClosing !== (editing.partnerOffset ?? 0) < 0) {
+      return;
+    }
+    const mapped = tr.mapping.map(partner, 1);
+    const current = tr.doc.nodeAt(mapped)?.attrs.value as string;
+    if (parseTag(current)?.name !== tag.name) {
+      tr.setNodeAttribute(mapped, "value", renameTag(current, tag.name));
     }
   }
 
@@ -259,11 +334,12 @@ export class HtmlNodeView implements NodeView {
     return editing;
   }
 
-  readonly #handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.isComposing) {
+  readonly #handleKeyDown = (event: Event): void => {
+    if (!(event instanceof KeyboardEvent) || event.isComposing) {
       return;
     }
-    const isConfirm = event.key === "Enter" && (event.ctrlKey || event.metaKey);
+    const isSingleLine = event.currentTarget instanceof HTMLInputElement;
+    const isConfirm = event.key === "Enter" && (isSingleLine || event.ctrlKey || event.metaKey);
     if (!isConfirm && event.key !== "Escape") {
       return;
     }
@@ -286,13 +362,35 @@ export class HtmlNodeView implements NodeView {
 
   #render(): void {
     this.#content?.destroy?.();
-    if (!this.#isBlock) {
-      this.#content = createSourceElement(this.#value, "span", "data-html-inline");
-      this.dom.replaceChildren(this.#content.dom);
-      return;
+    this.#content = undefined;
+    switch (this.#kind) {
+      case "block":
+        this.#content = createBlockContent(this.#value, this.#options.getBaseUri());
+        this.dom.replaceChildren(this.#content.dom, this.#createEditButton());
+        return;
+      case "image":
+        this.#content = createPreview(this.#value, this.#options.getBaseUri());
+        this.dom.replaceChildren(this.#content.dom, this.#createEditButton());
+        return;
+      case "break":
+        this.dom.replaceChildren(this.#createTag("tag"), document.createElement("br"));
+        return;
+      default:
+        this.dom.replaceChildren(this.#createTag(this.#kind));
     }
-    this.#content = createBlockContent(this.#value, this.#options.getBaseUri());
-    this.dom.replaceChildren(this.#content.dom, this.#createEditButton());
+  }
+
+  /** 文字列のまま表示し、クリックで編集できるタグ */
+  #createTag(kind: "tag" | "label" | "source"): HTMLElement {
+    const tag = document.createElement("span");
+    tag.setAttribute("data-html-inline", kind);
+    tag.textContent = this.#value;
+    tag.addEventListener("click", (event) => {
+      if (!event.shiftKey) {
+        this.startEditing();
+      }
+    });
+    return tag;
   }
 
   #createEditButton(): HTMLButtonElement {
@@ -303,4 +401,12 @@ export class HtmlNodeView implements NodeView {
     button.addEventListener("click", () => this.startEditing());
     return button;
   }
+}
+
+/** 編集を終えた後の選択。HTMLのままならそれを選択し、続けてEnterで編集できるようにする */
+function selectionAt({ doc }: Transaction, position: number, end: number): Selection {
+  // 空にしたときは、元の位置が文書の外になることがある
+  const isStillHtml =
+    end > position && end <= position + 2 && doc.nodeAt(position)?.type.name === HTML_NODE;
+  return isStillHtml ? NodeSelection.create(doc, position) : Selection.near(doc.resolve(end), -1);
 }

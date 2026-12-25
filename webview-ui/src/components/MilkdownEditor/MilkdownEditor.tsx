@@ -36,6 +36,7 @@ import {
 import { FrontmatterEditor, type FrontmatterEditorHandle } from "../FrontmatterEditor";
 import { OutlineSidebar } from "../OutlineSidebar";
 import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
+import { configureHtml } from "./configureHtml";
 import { configureSerialization } from "./configureSerialization";
 import {
   handlePlantUmlResult,
@@ -46,12 +47,7 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { createGanttPreviewResizer } from "./ganttPreviewResizer";
-import {
-  createHtmlBlockPlugin,
-  syncHtmlDraft,
-  takeHtmlDraft,
-  updateKeepingHtmlDraft,
-} from "./htmlBlockView";
+import { syncHtmlDraft, takeHtmlDraft, updateKeepingHtmlDraft } from "./htmlBlockView";
 import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
@@ -331,7 +327,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
       crepe.editor.use(tableCellClickPlugin).use(docChangePlugin);
-      crepe.editor.use(createHtmlBlockPlugin(() => baseUriRef.current));
+      configureHtml(crepe.editor, () => baseUriRef.current);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
 

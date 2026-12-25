@@ -26,9 +26,26 @@ export interface HtmlReplacement {
   to: number;
 }
 
+const HTML_EDIT = "HTML_EDIT";
+
+/** タグの組を合わせて編集した変更に付ける印。片方だけ消えたタグの後始末をしない */
+export function markHtmlEdit(tr: Transaction): Transaction {
+  return tr.setMeta(HTML_EDIT, true);
+}
+
+export function isHtmlEdit(tr: Transaction): boolean {
+  return tr.getMeta(HTML_EDIT) === true;
+}
+
 /** 編集欄に表示するソース */
 export function sourceOf(html: string): string {
   return html === EMPTY_HTML ? "" : html;
+}
+
+/** ほかの内容と並んでいる、文中のHTMLか（段落に1つだけのHTMLは、ブロックとして読まれる） */
+export function isBesideContent(state: EditorState, position: number): boolean {
+  const { parent } = state.doc.resolve(position);
+  return parent.childCount > 1 || parent.type.name !== "paragraph";
 }
 
 /**
@@ -40,11 +57,49 @@ export function draftValue(state: EditorState, position: number, source: string)
   if (isInCell(state, position)) {
     return toCellSource(source);
   }
-  return source.trim() === "" ? EMPTY_HTML : source;
+  return source.trim() === "" && !isBesideContent(state, position) ? EMPTY_HTML : source;
 }
 
-/** `position` にあるHTMLを含む段落を、ソースをMarkdownとして読み直した内容に置き換える */
+/** `position` にあるHTMLを、ソースをMarkdownとして読み直した内容に置き換える */
 export function createHtmlReplacement(
+  state: EditorState,
+  position: number,
+  source: string,
+  parse: Parse
+): HtmlReplacement {
+  return isBesideContent(state, position)
+    ? replaceInline(state, position, source, parse)
+    : replaceParagraph(state, position, source, parse);
+}
+
+function replaceInline(
+  state: EditorState,
+  position: number,
+  source: string,
+  parse: Parse
+): HtmlReplacement {
+  const node = state.doc.nodeAt(position);
+  const isCell = isInCell(state, position);
+  const parsed = isCell ? parseCell(source, parse) : parseInline(source, parse);
+  const { tr } = state;
+  if (!parsed.eq(Fragment.from(node))) {
+    tr.replaceWith(position, position + 1, parsed);
+  }
+  return { tr, from: position, to: position + parsed.size };
+}
+
+/** 文中に書かれたものとして読む */
+export function parseInline(source: string, parse: Parse): Fragment {
+  if (source.trim() === "") {
+    return Fragment.empty;
+  }
+  // 先頭に文字を置いて、ブロックとして読まれないようにする
+  const paragraph = parse(`a ${source}`)?.firstChild;
+  return paragraph?.content.cut(2) ?? Fragment.empty;
+}
+
+/** HTMLだけの段落を、読み直した内容に置き換える。空行があれば複数のブロックになる */
+function replaceParagraph(
   state: EditorState,
   position: number,
   source: string,
@@ -84,10 +139,11 @@ export function updateAroundDraft(
   createUpdate: (state: EditorState) => Transaction
 ): Transaction {
   const $position = state.doc.resolve(position);
-  const paragraph = $position.parent;
+  const isInline = isBesideContent(state, position);
+  const draft = isInline ? state.doc.nodeAt(position) : $position.parent;
   const source = sourceOf($position.nodeAfter?.attrs.value as string);
   const { tr: confirmation, from, to } = createHtmlReplacement(state, position, source, parse);
-  if (!confirmation.docChanged) {
+  if (!confirmation.docChanged || !draft) {
     return createUpdate(state);
   }
 
@@ -105,12 +161,12 @@ export function updateAroundDraft(
   const $start = tr.doc.resolve(start);
   const isKept =
     tr.doc.slice(start, end).eq(confirmation.doc.slice(from, to)) &&
-    $start.parent.canReplaceWith($start.index(), tr.doc.resolve(end).index(), paragraph.type);
+    $start.parent.canReplaceWith($start.index(), tr.doc.resolve(end).index(), draft.type);
   if (isKept) {
-    tr.replaceWith(start, end, paragraph);
-    tr.setSelection(NodeSelection.create(tr.doc, start + 1));
+    tr.replaceWith(start, end, draft);
+    tr.setSelection(NodeSelection.create(tr.doc, isInline ? start : start + 1));
   }
-  return tr.setMeta("addToHistory", false);
+  return markHtmlEdit(tr).setMeta("addToHistory", false);
 }
 
 function isInCell(state: EditorState, position: number): boolean {

@@ -430,11 +430,53 @@
    ======================================== */
 
 /* ProseMirrorが前後に置くカーソル用の要素で、上下に空行ができないよう、行の中に置く */
-.milkdown .ProseMirror [data-type="html"]:not(:has(> [data-html-inline])) {
+.milkdown
+  .ProseMirror
+  [data-type="html"]:has(
+    > :is([data-html-preview], [data-html-fragment], [data-html-source], textarea)
+  ) {
   position: relative;
   display: inline-block;
   width: 100%;
   vertical-align: top;
+}
+
+/* 画像は、文中でも文字と並べる */
+.milkdown .ProseMirror [data-type="html"]:has(> [data-html-preview] > :is(img, p > img)) {
+  width: auto;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+/* 対応する開始・終了タグと改行のタグは、カーソルか選択が触れている間だけ見せる */
+.milkdown .ProseMirror [data-type="html"]:not([data-html-revealed]) > [data-html-inline="tag"] {
+  display: none;
+}
+
+.milkdown .ProseMirror [data-html-inline] {
+  color: var(--crepe-color-on-surface-variant);
+  font-family: var(--crepe-font-code);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.milkdown .ProseMirror [data-html-inline="label"] {
+  padding: 0 4px;
+  border: 1px solid var(--crepe-color-outline);
+  border-radius: 4px;
+  background: var(--crepe-color-surface);
+}
+
+.milkdown .ProseMirror [data-html-inline="source"] {
+  opacity: 0.8;
+}
+
+.milkdown .ProseMirror [data-html-inline]:hover {
+  color: var(--crepe-color-primary);
 }
 
 .milkdown .ProseMirror .html-edit-button {
@@ -448,13 +490,17 @@
   color: var(--crepe-color-on-surface);
   font-size: 12px;
   line-height: 1.5;
+  white-space: nowrap;
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
 }
 
 .milkdown .ProseMirror [data-type="html"]:is(:hover, .ProseMirror-selectednode) > .html-edit-button,
 .milkdown .ProseMirror .html-edit-button:focus-visible {
+  z-index: 2;
   opacity: 1;
+  pointer-events: auto;
 }
 
 .milkdown .ProseMirror .html-edit-button:is(:hover, :focus-visible) {
@@ -466,9 +512,7 @@
   display: none;
 }
 
-.milkdown .ProseMirror [data-type="html"] > textarea {
-  display: block;
-  width: 100%;
+.milkdown .ProseMirror [data-type="html"] > :is(textarea, input) {
   /* 内容に合わせて高さを変える */
   field-sizing: content;
   padding: 8px;
@@ -480,7 +524,18 @@
   font-family: var(--crepe-font-code);
   font-size: 14px;
   line-height: 1.5;
+}
+
+.milkdown .ProseMirror [data-type="html"] > textarea {
+  display: block;
+  width: 100%;
   resize: none;
+}
+
+.milkdown .ProseMirror [data-type="html"] > input {
+  min-width: 3em;
+  max-width: 100%;
+  padding: 0 4px;
 }
 
 /* 画面に固定する指定（position: fixed）のある内容が、エディタの操作部品に重ならないよう、ブロックの中に収める */
@@ -526,4 +581,15 @@
 .milkdown .ProseMirror [data-html-source] {
   opacity: 0.8;
   white-space: pre-wrap;
+}
+
+/* 文中のHTMLの描画。タグごとに付く既定の見た目に、エディタの配色を合わせる */
+.milkdown .ProseMirror kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--crepe-color-outline);
+  border-radius: 4px;
+  background: var(--crepe-color-surface);
+  color: var(--crepe-color-on-surface);
+  font-family: var(--crepe-font-code);
+  font-size: 0.85em;
 }

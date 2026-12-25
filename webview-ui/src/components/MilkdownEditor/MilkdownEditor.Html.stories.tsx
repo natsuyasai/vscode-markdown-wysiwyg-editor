@@ -81,7 +81,8 @@ const editingStory: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const [button] = await canvas.findAllByRole("button", { name: "HTMLを編集" });
-    await userEvent.click(button);
+    button.focus();
+    await userEvent.keyboard("{Enter}");
     const source = canvas.getByRole("textbox", { name: "HTMLのソース" });
     await expect(source).toHaveFocus();
     await userEvent.type(source, "{Enter}<p>追記</p>");
@@ -132,4 +133,41 @@ export const SlashMenuDark: Story = {
   ...slashMenuStory,
   args: { ...slashMenuStory.args, theme: "dark" },
   name: "「／」メニューのHTML - Dark",
+};
+
+const inlineStory: Story = {
+  args: {
+    value: `<kbd>Ctrl</kbd>+<kbd>C</kbd>でコピー。H<sub>2</sub>O、x<sup>2</sup>、<span style="color: #e36209">**橙**色</span>、<a href="https://example.com">リンク</a>
+
+1行目<br>2行目
+
+| 見出し | 複数行 |
+| - | - |
+| <kbd>F1</kbd> | 上<br>下 |
+
+閉じ忘れ<kbd>と、許可されない<mark>要素</mark>と、コメント<!-- 覚え書き -->
+
+タグに触れている<kbd>Enter</kbd>
+`,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText("Enter"));
+    await waitFor(async () => {
+      await expect(canvasElement.querySelectorAll("[data-html-revealed]")).toHaveLength(2);
+    });
+    await expect(canvasElement.querySelectorAll("kbd")).toHaveLength(4);
+  },
+};
+
+export const InlineLight: Story = {
+  ...inlineStory,
+  args: { ...inlineStory.args, theme: "light" },
+  name: "文中のHTML - Light",
+};
+
+export const InlineDark: Story = {
+  ...inlineStory,
+  args: { ...inlineStory.args, theme: "dark" },
+  name: "文中のHTML - Dark",
 };

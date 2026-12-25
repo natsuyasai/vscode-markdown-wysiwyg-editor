@@ -1,6 +1,6 @@
 # language: ja
-機能: 編集画面のHTMLブロックの無害化
-  編集モードのHTMLブロックは、閲覧モードと同じ基準で無害化してから描画する。
+機能: 編集画面のHTMLの無害化
+  編集モードのHTMLブロックと文中のHTMLは、閲覧モードと同じ基準で無害化してから描画する。
   描画しても何も残らないものは、タグを文字列のまま表示し、要素にはしない。
 
   シナリオアウトライン: 危険な要素や属性は取り除いて描画される（<内容>）
@@ -43,3 +43,34 @@
       """
     ならば 編集画面のHTMLブロックにスクリプトとして実行される要素や属性が含まれない
     かつ 編集画面のHTMLブロックは描画されず、書かれたままの文字列で表示される
+
+  シナリオアウトライン: 文中のHTMLも、危険な属性を取り除いて描画される（<内容>）
+    もし 編集画面で次の文中のHTMLを開く:
+      """
+      前<HTML>後
+      """
+    ならば 編集画面の文書にスクリプトとして実行される要素や属性が含まれない
+    かつ 編集画面の文書に"<描画>"の要素がある
+
+    例:
+      | 内容                   | HTML                                                          | 描画 |
+      | イベントハンドラ       | <kbd onclick="window.__htmlExecuted = true">本文</kbd>        | kbd  |
+      | javascriptのリンク     | <a href="javascript:window.__htmlExecuted = true">本文</a>    | a    |
+      | 空白を挟んだjavascript | <a href=" java&#10;script:window.__htmlExecuted = true">本文</a> | a |
+      | 画像                   | <img src="a.png" onerror="window.__htmlExecuted = true">      | img  |
+
+  シナリオアウトライン: 許可されない文中のHTMLは、要素にならない（<内容>）
+    もし 編集画面で次の文中のHTMLを開く:
+      """
+      前<HTML>後
+      """
+    ならば 編集画面の文書にスクリプトとして実行される要素や属性が含まれない
+    かつ 編集画面の文書に'<HTML>'という文字が表示される
+
+    例:
+      | 内容     | HTML                                                        |
+      | script   | <script>window.__htmlExecuted = true</script>               |
+      | iframe   | <iframe src="https://example.com"></iframe>                 |
+      | object   | <object data="https://example.com">本文</object>            |
+      | SVG      | <svg onload="window.__htmlExecuted = true">本文</svg>       |
+      | コメント | <!-- <img src=x onerror=alert(1)> -->                       |

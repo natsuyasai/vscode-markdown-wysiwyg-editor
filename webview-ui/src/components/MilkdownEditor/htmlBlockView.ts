@@ -10,37 +10,41 @@ import {
 } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/utils";
+import { findChangedBlocks, forEachBlock, type Range, replaceDecorations } from "./changedBlocks";
+import { isHtmlBlock } from "./htmlInline";
 import { getEditingHtmlView, HtmlNodeView, openHtmlEditor } from "./HtmlNodeView";
-import { isBlockHtml } from "./htmlPlugin";
-import { HTML_NODE, updateAroundDraft } from "./replaceHtmlBlock";
+import { HTML_NODE, markHtmlEdit, updateAroundDraft } from "./replaceHtml";
 
-/** 段落の唯一の子で、ブロックのHTMLか */
-function isHtmlBlock(paragraph: Node): boolean {
-  const child = paragraph.childCount === 1 ? paragraph.firstChild : null;
-  return (
-    paragraph.type.name === "paragraph" &&
-    child?.type.name === HTML_NODE &&
-    isBlockHtml(child.attrs.value as string)
-  );
-}
-
-function markHtmlBlocks(doc: Node): DecorationSet {
+function markHtmlBlocks(doc: Node, range: Range): Decoration[] {
   const decorations: Decoration[] = [];
-  doc.descendants((node, position) => {
-    if (!node.isTextblock) {
-      return true;
+  forEachBlock(doc, range, (block, offset) => {
+    const mark = (node: Node, position: number) => {
+      if (!node.isTextblock) {
+        return true;
+      }
+      if (isHtmlBlock(node)) {
+        const start = position + 1;
+        decorations.push(
+          Decoration.node(start, start + node.content.size, {}, { htmlBlock: true })
+        );
+      }
+      return false;
+    };
+    if (mark(block, offset)) {
+      block.descendants((node, position) => mark(node, offset + 1 + position));
     }
-    if (isHtmlBlock(node)) {
-      const start = position + 1;
-      decorations.push(Decoration.node(start, start + node.content.size, {}, { htmlBlock: true }));
-    }
-    return false;
   });
-  return DecorationSet.create(doc, decorations);
+  return decorations;
 }
 
-/** HTMLブロックを選択してEnterを押すと、ソースの編集を始める */
-function openOnEnter(view: EditorView, event: KeyboardEvent): boolean {
+function updateMarks(marks: DecorationSet, transaction: Transaction): DecorationSet {
+  const { before, doc, mapping } = transaction;
+  const range = findChangedBlocks(before, doc, mapping).new;
+  return replaceDecorations(marks.map(mapping, doc), doc, range, markHtmlBlocks(doc, range));
+}
+
+/** HTMLを選択してEnterを押すと、ソースの編集を始める */
+export function openHtmlOnEnter(view: EditorView, event: KeyboardEvent): boolean {
   const { selection } = view.state;
   if (
     event.key !== "Enter" ||
@@ -50,15 +54,11 @@ function openOnEnter(view: EditorView, event: KeyboardEvent): boolean {
     event.shiftKey ||
     event.altKey ||
     !(selection instanceof NodeSelection) ||
-    !isHtmlBlock(selection.$from.parent)
+    selection.node.type.name !== HTML_NODE
   ) {
     return false;
   }
-  if (!openHtmlEditor(view, selection.from)) {
-    return false;
-  }
-  event.preventDefault();
-  return true;
+  return openHtmlEditor(view, selection.from);
 }
 
 /**
@@ -75,9 +75,10 @@ export function createHtmlBlockPlugin(getBaseUri: () => string): MilkdownPlugin 
     return new Plugin<DecorationSet>({
       key,
       state: {
-        init: (_config, state: EditorState) => markHtmlBlocks(state.doc),
+        init: (_config, { doc }: EditorState) =>
+          DecorationSet.create(doc, markHtmlBlocks(doc, { from: 0, to: doc.content.size })),
         apply: (transaction, marks) =>
-          transaction.docChanged ? markHtmlBlocks(transaction.doc) : marks,
+          transaction.docChanged ? updateMarks(marks, transaction) : marks,
       },
       view: () => ({
         update: (view) => {
@@ -88,8 +89,6 @@ export function createHtmlBlockPlugin(getBaseUri: () => string): MilkdownPlugin 
       }),
       props: {
         decorations: (state) => key.getState(state),
-        // 段落を分割するキーの設定より先に処理する
-        handleDOMEvents: { keydown: openOnEnter },
         nodeViews: {
           [HTML_NODE]: (node, view, getPos, decorations) =>
             new HtmlNodeView(node, view, getPos, decorations, options),
@@ -117,7 +116,10 @@ export function updateKeepingHtmlDraft(
 ): Transaction {
   const view = ctx.get(editorViewCtx);
   const position = getEditingHtmlView(view)?.position;
-  return position === undefined
-    ? createUpdate(view.state)
-    : updateAroundDraft(view.state, position, ctx.get(parserCtx), createUpdate);
+  const tr =
+    position === undefined
+      ? createUpdate(view.state)
+      : updateAroundDraft(view.state, position, ctx.get(parserCtx), createUpdate);
+  // 外部で片方だけになったタグを、エディタが消さないようにする
+  return markHtmlEdit(tr);
 }
