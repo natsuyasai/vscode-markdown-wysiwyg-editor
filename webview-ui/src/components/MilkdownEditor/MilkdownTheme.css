@@ -430,10 +430,57 @@
    ======================================== */
 
 /* ProseMirrorが前後に置くカーソル用の要素で、上下に空行ができないよう、行の中に置く */
-.milkdown .ProseMirror :is([data-html-preview], [data-html-source]) {
+.milkdown .ProseMirror [data-type="html"]:not(:has(> [data-html-inline])) {
+  position: relative;
   display: inline-block;
   width: 100%;
   vertical-align: top;
+}
+
+.milkdown .ProseMirror .html-edit-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--crepe-color-outline);
+  border-radius: 4px;
+  background: var(--crepe-color-surface);
+  color: var(--crepe-color-on-surface);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.milkdown .ProseMirror [data-type="html"]:is(:hover, .ProseMirror-selectednode) > .html-edit-button,
+.milkdown .ProseMirror .html-edit-button:focus-visible {
+  opacity: 1;
+}
+
+.milkdown .ProseMirror .html-edit-button:is(:hover, :focus-visible) {
+  border-color: var(--crepe-color-primary);
+  background: var(--crepe-color-hover);
+}
+
+.milkdown .ProseMirror[contenteditable="false"] .html-edit-button {
+  display: none;
+}
+
+.milkdown .ProseMirror [data-type="html"] > textarea {
+  display: block;
+  width: 100%;
+  /* 内容に合わせて高さを変える */
+  field-sizing: content;
+  padding: 8px;
+  border: 1px solid var(--crepe-color-primary);
+  border-radius: 4px;
+  outline: none;
+  background: var(--crepe-color-surface);
+  color: var(--crepe-color-on-surface);
+  font-family: var(--crepe-font-code);
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
 }
 
 /* 画面に固定する指定（position: fixed）のある内容が、エディタの操作部品に重ならないよう、ブロックの中に収める */

@@ -1,7 +1,13 @@
 import type { Crepe } from "@milkdown/crepe";
-import { act } from "@testing-library/react";
+import { parserCtx } from "@milkdown/kit/core";
+import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHtmlBlockPlugin } from "@/components/MilkdownEditor/htmlBlockView";
+import { createExternalUpdateTransaction } from "@/components/MilkdownEditor/externalUpdate";
+import {
+  createHtmlBlockPlugin,
+  syncHtmlDraft,
+  updateKeepingHtmlDraft,
+} from "@/components/MilkdownEditor/htmlBlockView";
 import { createCrepeForTest, load, viewOf } from "@/test/crepeForTest";
 
 describe("HTMLブロックの表示", () => {
@@ -107,5 +113,133 @@ describe("HTMLブロックの表示", () => {
     await open(markdown);
 
     expect(crepe.getMarkdown()).toBe(markdown);
+  });
+
+  describe("ソースの編集", () => {
+    // jsdomにはないが、ProseMirrorがカーソルの表示位置を調べるために使う
+    beforeEach(() => {
+      Object.defineProperties(Range.prototype, {
+        getClientRects: { configurable: true, value: () => [] },
+        getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
+      });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, "getClientRects");
+      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    });
+
+    const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "HTMLを編集" });
+    const source = () =>
+      screen.queryByRole<HTMLTextAreaElement>("textbox", { name: "HTMLのソース" });
+
+    function type(text: string): void {
+      const textarea = source();
+      if (!textarea) {
+        throw new Error("編集欄が開いていません");
+      }
+      textarea.value = text;
+    }
+
+    const sync = () => act(() => crepe.editor.action(syncHtmlDraft));
+
+    it("読み取り専用では編集を始めない", async () => {
+      await open("<div>本文</div>\n");
+      act(() => {
+        crepe.setReadonly(true);
+      });
+
+      act(() => button().click());
+
+      expect(source()).toBeNull();
+    });
+
+    it("編集中に読み取り専用になると、入力した内容を確定する", async () => {
+      await open("<div>本文</div>\n");
+      act(() => button().click());
+      type("<div>途中</div>");
+
+      act(() => {
+        crepe.setReadonly(true);
+      });
+
+      expect(source()).toBeNull();
+      expect(crepe.getMarkdown()).toBe("<div>途中</div>\n");
+    });
+
+    it("入力した内容を、編集欄を開いたまま書かれたとおりに反映する", async () => {
+      await open("- 項目\n\n  <div>本文</div>\n");
+      act(() => button().click());
+      const textarea = source();
+      type("<div>\n\n  途中");
+
+      sync();
+
+      expect(source()).toBe(textarea);
+      expect(crepe.getMarkdown()).toBe("- 項目\n\n  <div>\n\n    途中\n");
+    });
+
+    it("表のセルでは、1行に収めて反映する", async () => {
+      await open("| a |\n| - |\n| <hr> |\n");
+      act(() => button().click());
+      type("<div>\nb|c");
+
+      sync();
+
+      expect(crepe.getMarkdown()).toContain("| <div> b&#124;c |");
+    });
+
+    it("入力を変えていなければ、反映しても文書を変えない", async () => {
+      await open("<DIV>a|b\n</DIV>\n");
+      const { doc } = viewOf(crepe).state;
+      act(() => button().click());
+
+      sync();
+
+      expect(viewOf(crepe).state.doc).toBe(doc);
+    });
+
+    it.each(["", "<div>\n\n途中"])(
+      "無関係な場所の更新では、反映済みの入力 %j の編集欄を保つ",
+      async (text) => {
+        await open("前\n\n<div>本文</div>\n\n後\n");
+        act(() => button().click());
+        const textarea = source();
+        type(text);
+        sync();
+
+        updateTo(`前（外部）\n\n${text === "" ? "" : `${text}\n\n`}後（外部）\n`);
+
+        expect(source()).toBe(textarea);
+        const { doc } = viewOf(crepe).state;
+        expect(doc.firstChild?.textContent).toBe("前（外部）");
+        expect(doc.lastChild?.textContent).toBe("後（外部）");
+        expect(doc.childCount).toBe(3);
+      }
+    );
+
+    it("反映済みの入力が外部で変わったら、外部の内容にする", async () => {
+      await open("前\n\n<div>本文</div>\n");
+      act(() => button().click());
+      type("<div>\n\n途中");
+      sync();
+
+      updateTo("前\n\n<div>\n\n外部\n");
+
+      expect(source()).toBeNull();
+      expect(crepe.getMarkdown()).toBe("前\n\n<div>\n\n外部\n");
+    });
+
+    function updateTo(markdown: string): void {
+      act(() =>
+        crepe.editor.action((ctx) => {
+          const next = ctx.get(parserCtx)(markdown);
+          viewOf(crepe).dispatch(
+            updateKeepingHtmlDraft(ctx, (state) =>
+              createExternalUpdateTransaction(state, next, { caret: "keep" })
+            )
+          );
+        })
+      );
+    }
   });
 });

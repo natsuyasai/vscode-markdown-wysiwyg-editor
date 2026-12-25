@@ -3,7 +3,11 @@ import { removeBlobImageReferences } from "../utilities/imagePathConverter";
 import { isImeComposing } from "../utilities/imeComposition";
 import { cleanupMarkdown } from "../utilities/markdownCleanup";
 import { mergeExternalChange } from "../utilities/mergeExternalChange";
-import { collectEditorOutput, registerPendingEditsFlusher } from "../utilities/pendingEditsFlusher";
+import {
+  collectEditorOutput,
+  commitPendingInput,
+  registerPendingEditsFlusher,
+} from "../utilities/pendingEditsFlusher";
 import { mergeUserEdits } from "../utilities/threeWayMerge";
 import { vscode } from "../utilities/vscode";
 
@@ -100,6 +104,12 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     documentTextRef.current = composed;
     vscode.postMessage({ type: "update", payload: composed });
   }, [cancelScheduledUpdate, composeText]);
+
+  /** 入力欄の未確定の内容も含めて、すべての編集を送る */
+  const flushAllEdits = useCallback(() => {
+    commitPendingInput();
+    sendPendingUpdate();
+  }, [sendPendingUpdate]);
 
   const scheduleUpdate = useCallback(() => {
     cancelScheduledUpdate();
@@ -202,6 +212,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   );
 
   const handleApply = useCallback(() => {
+    commitPendingInput();
     collectEditorOutput();
     cancelScheduledUpdate();
     const composed = composeText();
@@ -216,27 +227,27 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
   // エクスポートなど、拡張機能が文書を読む処理の前に未反映の編集を送れるようにする
   useEffect(() => {
-    const unregister = registerPendingEditsFlusher(sendPendingUpdate);
+    const unregister = registerPendingEditsFlusher(flushAllEdits);
     return () => {
       unregister();
       cancelScheduledUpdate();
     };
-  }, [sendPendingUpdate, cancelScheduledUpdate]);
+  }, [flushAllEdits, cancelScheduledUpdate]);
 
   // タブが隠れる/閉じられる前に、未反映の編集を送る
   useEffect(() => {
     const flushWhenHidden = () => {
       if (document.visibilityState === "hidden") {
-        sendPendingUpdate();
+        flushAllEdits();
       }
     };
     document.addEventListener("visibilitychange", flushWhenHidden);
-    window.addEventListener("pagehide", sendPendingUpdate);
+    window.addEventListener("pagehide", flushAllEdits);
     return () => {
       document.removeEventListener("visibilitychange", flushWhenHidden);
-      window.removeEventListener("pagehide", sendPendingUpdate);
+      window.removeEventListener("pagehide", flushAllEdits);
     };
-  }, [sendPendingUpdate]);
+  }, [flushAllEdits]);
 
   const dismissMergeConflict = useCallback(() => {
     setHasMergeConflict(false);

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { MilkdownEditor } from "@/components/MilkdownEditor";
 
 const htmlBlocks = `# HTMLブロック
@@ -72,4 +72,32 @@ export const BlocksLight: Story = {
 export const BlocksDark: Story = {
   args: { theme: "dark" },
   name: "HTMLブロック - Dark",
+};
+
+const editingStory: Story = {
+  args: {
+    value: "前の段落\n\n<div>\n  <b>編集する</b>文章\n</div>\n\n<!-- 選択していないHTML -->\n",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [button] = await canvas.findAllByRole("button", { name: "HTMLを編集" });
+    await userEvent.click(button);
+    const source = canvas.getByRole("textbox", { name: "HTMLのソース" });
+    await expect(source).toHaveFocus();
+    await userEvent.type(source, "{Enter}<p>追記</p>");
+    // 内容に合わせて高さが伸び、スクロールせずにすべて見える
+    await expect(source.scrollHeight).toBeLessThanOrEqual(source.clientHeight);
+  },
+};
+
+export const EditingLight: Story = {
+  ...editingStory,
+  args: { ...editingStory.args, theme: "light" },
+  name: "HTMLブロックの編集中 - Light",
+};
+
+export const EditingDark: Story = {
+  ...editingStory,
+  args: { ...editingStory.args, theme: "dark" },
+  name: "HTMLブロックの編集中 - Dark",
 };

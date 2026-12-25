@@ -33,6 +33,8 @@ describe("classifyHtmlBlock", () => {
     ["閉じていないコメント", "<!-- <div>"],
     ["script", "<script>alert(1)</script>"],
     ["タグの文字列を含むscript", '<script>document.write("<div>")</script>'],
+    ["style", "<style>\n.a { color: red }\n</style>"],
+    ["閉じていないstyle", "<style>.a { color: red }"],
     ["iframe", '<iframe src="https://example.com"></iframe>'],
     ["閉じていないiframe", '<iframe src="https://example.com">'],
     ["空の要素", '<div style="page-break-after: always"></div>'],

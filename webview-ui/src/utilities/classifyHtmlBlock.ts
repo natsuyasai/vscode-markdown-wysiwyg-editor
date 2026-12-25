@@ -10,7 +10,7 @@ import { sanitizeHtml } from "./sanitizeHtml";
 export type HtmlBlockKind = "preview" | "fragment" | "source";
 
 export function classifyHtmlBlock(html: string): HtmlBlockKind {
-  const tree = sanitizeHtml(html);
+  const tree = sanitizeHtml(html.replace(STYLE_ELEMENT, ""));
   if (hasVisibleContent(tree, { ignoreSummary: true })) {
     return "preview";
   }
@@ -19,6 +19,9 @@ export function classifyHtmlBlock(html: string): HtmlBlockKind {
   }
   return hasVisibleContent(tree, { ignoreSummary: false }) ? "preview" : "source";
 }
+
+/** 無害化ではタグだけが外れて中のCSSが文字として残るため、見えるものがあるかを調べる前に除く */
+const STYLE_ELEMENT = /<style\b[\s\S]*?(?:<\/style\s*>|$)/gi;
 
 function hasVisibleContent(node: Nodes, options: { ignoreSummary: boolean }): boolean {
   if (node.type === "text") {

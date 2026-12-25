@@ -31,6 +31,7 @@ import { splitForEditor } from "../../utilities/parseFrontmatter";
 import {
   flushPendingEdits,
   registerEditorOutputCollector,
+  registerPendingInputCommitter,
 } from "../../utilities/pendingEditsFlusher";
 import { OutlineSidebar } from "../OutlineSidebar";
 import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
@@ -44,7 +45,12 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { createGanttPreviewResizer } from "./ganttPreviewResizer";
-import { createHtmlBlockPlugin } from "./htmlBlockView";
+import {
+  createHtmlBlockPlugin,
+  syncHtmlDraft,
+  takeHtmlDraft,
+  updateKeepingHtmlDraft,
+} from "./htmlBlockView";
 import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
@@ -71,9 +77,11 @@ function applyExternalBody(body: string, caret: ExternalUpdateOptions["caret"]) 
     }
     const hadFocus = view.dom.contains(document.activeElement);
     const followChange = hadFocus && caret === "follow-change";
-    const tr = createExternalUpdateTransaction(view.state, next, {
-      caret: followChange ? "follow-change" : "keep",
-    });
+    const tr = updateKeepingHtmlDraft(ctx, (state) =>
+      createExternalUpdateTransaction(state, next, {
+        caret: followChange ? "follow-change" : "keep",
+      })
+    );
     if (!tr.docChanged) {
       return;
     }
@@ -283,6 +291,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       outputTimer = setTimeout(notifyOutput, OUTPUT_DEBOUNCE_MS);
     });
     let unregisterCollector: (() => void) | undefined;
+    let unregisterCommitter: (() => void) | undefined;
 
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
@@ -312,6 +321,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         }
         lastOutputRef.current = normalizeLineEndings(crepe.getMarkdown());
         unregisterCollector = registerEditorOutputCollector(notifyOutput);
+        unregisterCommitter = registerPendingInputCommitter(() =>
+          crepe.editor.action(syncHtmlDraft)
+        );
         // 初期コンテンツのシリアライズ結果（ラウンドトリップ後のMarkdown）を、フロントマターを付けて通知
         onContentLoadedRef.current?.(frontmatterRef.current + lastOutputRef.current);
       }
@@ -323,6 +335,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       // 作り直し・破棄の前に、通知が間に合っていない最新の編集内容を取り込む（編集を失わないため）
       if (isEditorReadyRef.current) {
         try {
+          crepe.editor.action(takeHtmlDraft);
           notifyOutput();
           caretRef.current = crepe.editor.action(readCaret);
         } catch {
@@ -331,6 +344,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       }
       clearTimeout(outputTimer);
       unregisterCollector?.();
+      unregisterCommitter?.();
       ganttPreviewResizer.dispose();
       isMounted = false;
       isEditorReadyRef.current = false;

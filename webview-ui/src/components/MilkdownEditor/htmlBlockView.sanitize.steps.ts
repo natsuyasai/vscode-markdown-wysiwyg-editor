@@ -18,7 +18,7 @@ function data(world: QuickPickleWorldInterface): HtmlBlockData {
 
 function htmlBlock(world: QuickPickleWorldInterface): Element {
   const crepe = data(world).htmlBlockCrepe;
-  const block = crepe && viewOf(crepe).dom.querySelector("[data-type='html']");
+  const block = crepe && viewOf(crepe).dom.querySelector("[data-type='html'] > :first-child");
   if (!block) {
     throw new Error("HTMLブロックが表示されていません");
   }
