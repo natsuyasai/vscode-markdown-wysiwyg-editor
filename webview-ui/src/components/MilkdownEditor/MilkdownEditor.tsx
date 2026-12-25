@@ -36,6 +36,7 @@ import {
 import { FrontmatterEditor, type FrontmatterEditorHandle } from "../FrontmatterEditor";
 import { OutlineSidebar } from "../OutlineSidebar";
 import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
+import { configureHtml } from "./configureHtml";
 import { configureSerialization } from "./configureSerialization";
 import {
   handlePlantUmlResult,
@@ -46,12 +47,14 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { createGanttPreviewResizer } from "./ganttPreviewResizer";
+import { syncHtmlDraft, takeHtmlDraft, updateKeepingHtmlDraft } from "./htmlBlockView";
 import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
+import { selectionSyncPlugin } from "./selectionSync";
+import { addHtmlMenuItem, combineMenus, openPickerFromTableMenu } from "./slashMenu";
 import { tableCellClickPlugin } from "./tableCellClick";
-import { openPickerFromTableMenu } from "./tableMenu";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
@@ -77,9 +80,11 @@ function applyExternalBody(body: string, caret: ExternalUpdateOptions["caret"]) 
     }
     const hadFocus = view.dom.contains(document.activeElement);
     const followChange = hadFocus && caret === "follow-change";
-    const tr = createExternalUpdateTransaction(view.state, next, {
-      caret: followChange ? "follow-change" : "keep",
-    });
+    const tr = updateKeepingHtmlDraft(ctx, (state) =>
+      createExternalUpdateTransaction(state, next, {
+        caret: followChange ? "follow-change" : "keep",
+      })
+    );
     if (!tr.docChanged) {
       return;
     }
@@ -150,9 +155,11 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const themeRef = useRef(theme);
   const onContentLoadedRef = useRef(onContentLoaded);
   const valueRef = useRef(value);
+  const baseUriRef = useRef(baseUri);
 
   // refを最新の値で更新
   valueRef.current = value;
+  baseUriRef.current = baseUri;
   readonlyRef.current = readonly;
   themeRef.current = theme;
   onContentLoadedRef.current = onContentLoaded;
@@ -254,7 +261,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         ...editorLocale,
         [Crepe.Feature.BlockEdit]: {
           ...editorLocale[Crepe.Feature.BlockEdit],
-          buildMenu: openPickerFromTableMenu(setTablePickerAnchor),
+          buildMenu: combineMenus(openPickerFromTableMenu(setTablePickerAnchor), addHtmlMenuItem),
           // 左の余白に収める（MilkdownTheme.cssの .milkdown-block-handle を参照）
           blockHandle: { getOffset: () => 2 },
         },
@@ -316,10 +323,12 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       outputTimer = setTimeout(notifyOutput, OUTPUT_DEBOUNCE_MS);
     });
     let unregisterCollector: (() => void) | undefined;
+    let unregisterCommitter: (() => void) | undefined;
 
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
-      crepe.editor.use(tableCellClickPlugin).use(docChangePlugin);
+      crepe.editor.use(tableCellClickPlugin).use(selectionSyncPlugin).use(docChangePlugin);
+      configureHtml(crepe.editor, () => baseUriRef.current);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
 
@@ -344,6 +353,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         }
         lastOutputRef.current = normalizeLineEndings(crepe.getMarkdown());
         unregisterCollector = registerEditorOutputCollector(notifyOutput);
+        unregisterCommitter = registerPendingInputCommitter(() =>
+          crepe.editor.action(syncHtmlDraft)
+        );
         // 初期コンテンツのシリアライズ結果（ラウンドトリップ後のMarkdown）を、フロントマターを付けて通知
         onContentLoadedRef.current?.(
           joinFrontmatter(frontmatterRef.current, lastOutputRef.current)
@@ -358,6 +370,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       // 作り直し・破棄の前に、通知が間に合っていない最新の編集内容を取り込む（編集を失わないため）
       if (isEditorReadyRef.current) {
         try {
+          crepe.editor.action(takeHtmlDraft);
           notifyOutput();
           caretRef.current = crepe.editor.action(readCaret);
         } catch {
@@ -366,6 +379,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
       }
       clearTimeout(outputTimer);
       unregisterCollector?.();
+      unregisterCommitter?.();
       ganttPreviewResizer.dispose();
       isMounted = false;
       isEditorReadyRef.current = false;

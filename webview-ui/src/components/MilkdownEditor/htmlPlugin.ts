@@ -1,85 +1,13 @@
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
 import { $nodeSchema } from "@milkdown/utils";
-
-// CommonMark仕様に基づくブロックレベルHTML要素
-// https://spec.commonmark.org/0.31.2/#html-blocks
-const BLOCK_TAGS = new Set([
-  // CommonMark Type 6: 標準ブロック要素
-  "address",
-  "article",
-  "aside",
-  "base",
-  "basefont",
-  "blockquote",
-  "body",
-  "caption",
-  "center",
-  "col",
-  "colgroup",
-  "dd",
-  "details",
-  "dialog",
-  "dir",
-  "div",
-  "dl",
-  "dt",
-  "fieldset",
-  "figcaption",
-  "figure",
-  "footer",
-  "form",
-  "frame",
-  "frameset",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "head",
-  "header",
-  "hr",
-  "html",
-  "iframe",
-  "legend",
-  "li",
-  "link",
-  "main",
-  "menu",
-  "menuitem",
-  "nav",
-  "noframes",
-  "ol",
-  "optgroup",
-  "option",
-  "p",
-  "param",
-  "search",
-  "section",
-  "summary",
-  "table",
-  "tbody",
-  "td",
-  "tfoot",
-  "th",
-  "thead",
-  "title",
-  "tr",
-  "track",
-  "ul",
-  // CommonMark Type 1: script, pre, style, textarea
-  "pre",
-  "script",
-  "style",
-  "textarea",
-]);
+import { BLOCK_TAGS } from "../../utilities/htmlTags";
 
 // HTMLタグ名を抽出する正規表現
 const TAG_NAME_REGEX = /^<\/?([a-zA-Z][a-zA-Z0-9-]*)/;
 
 // HTMLがブロックレベルかどうかを判定
-function isBlockHtml(html: string): boolean {
+export function isBlockHtml(html: string): boolean {
   const trimmed = html.trim();
 
   // タグ名を抽出
@@ -116,8 +44,8 @@ function isBlockHtml(html: string): boolean {
 }
 
 // HTMLをプレーンテキストとして表示するDOM要素を作成する
-// 編集モードでは、HTMLタグをそのまま文字列として表示
-function createHtmlElement(html: string, forceBlock: boolean): HTMLElement {
+// コピーした内容などに使う。編集領域の表示は、HtmlNodeViewが差し替える
+export function createHtmlElement(html: string, forceBlock: boolean): HTMLElement {
   const isBlock = forceBlock || isBlockHtml(html);
   const container = isBlock ? document.createElement("div") : document.createElement("span");
 

@@ -6,7 +6,7 @@
  * 後続のメッセージが処理される。
  *
  * 未反映の編集は3段階で待っている:
- * 0. 入力欄（フロントマターの表）の内容が、確定されるのを待っている（commitPendingInput で確定する）
+ * 0. 入力欄（フロントマターの表と、HTMLのソース）の内容が、確定されるのを待っている（commitPendingInput で確定する）
  * 1. エディタが、変更をMarkdownにして通知するのを待っている（collectEditorOutput で取り込む）
  * 2. useMarkdownSync が、更新メッセージを送るのを待っている（flushPendingEdits で送る）
  */
@@ -31,9 +31,28 @@ function createCallbackSlot(): CallbackSlot {
   };
 }
 
+/** 複数の処理を登録できる登録口。登録した順にすべて呼ぶ */
+function createCallbackList(): CallbackSlot {
+  const callbacks = new Set<{ run: () => void }>();
+  return {
+    register: (next) => {
+      const entry = { run: next };
+      callbacks.add(entry);
+      return () => {
+        callbacks.delete(entry);
+      };
+    },
+    run: () => {
+      for (const { run } of [...callbacks]) {
+        run();
+      }
+    },
+  };
+}
+
 const flusher = createCallbackSlot();
 const editorOutputCollector = createCallbackSlot();
-const inputCommitter = createCallbackSlot();
+const inputCommitter = createCallbackList();
 
 /** 未反映の編集を送る処理を登録する。登録解除用の関数を返す */
 export const registerPendingEditsFlusher = flusher.register;
@@ -41,7 +60,7 @@ export const registerPendingEditsFlusher = flusher.register;
 /** 未反映の編集があれば、すぐに拡張機能へ送る */
 export const flushPendingEdits = flusher.run;
 
-/** 入力欄の未確定の内容を確定する処理を登録する。登録解除用の関数を返す */
+/** 入力欄の未確定の内容を確定する処理を登録する（複数の入力欄がそれぞれ登録できる）。登録解除用の関数を返す */
 export const registerPendingInputCommitter = inputCommitter.register;
 
 /**

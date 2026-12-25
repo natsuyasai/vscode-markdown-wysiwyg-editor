@@ -94,4 +94,21 @@ describe("scrollToHeadingInEditor", () => {
     expect(mocks[2]).toHaveBeenCalledWith({ behavior: "smooth" });
     expect(mocks[1]).not.toHaveBeenCalled();
   });
+
+  it("HTMLブロックの描画結果の中の見出しは数えずに対応付ける（アウトラインに載らない）", () => {
+    const { container, mocks } = createContainer([2, 2]);
+    const preview = document.createElement("div");
+    preview.setAttribute("data-html-preview", "");
+    preview.innerHTML = "<h2>HTMLの見出し</h2>";
+    container.prepend(preview);
+    const headings: HeadingItem[] = [
+      { level: 2, text: "最初", id: "最初" },
+      { level: 2, text: "目的", id: "目的" },
+    ];
+
+    scrollToHeadingInEditor(container, headings, "目的");
+
+    expect(mocks[1]).toHaveBeenCalledWith({ behavior: "smooth" });
+    expect(mocks[0]).not.toHaveBeenCalled();
+  });
 });
