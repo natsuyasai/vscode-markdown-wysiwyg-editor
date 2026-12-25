@@ -44,7 +44,7 @@ export function isBlockHtml(html: string): boolean {
 }
 
 // HTMLをプレーンテキストとして表示するDOM要素を作成する
-// 編集モードでは、HTMLタグをそのまま文字列として表示
+// コピーした内容などに使う。編集領域の表示は、HtmlNodeViewが差し替える
 export function createHtmlElement(html: string, forceBlock: boolean): HTMLElement {
   const isBlock = forceBlock || isBlockHtml(html);
   const container = isBlock ? document.createElement("div") : document.createElement("span");

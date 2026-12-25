@@ -5,7 +5,7 @@ const VSCODE_WEBVIEW_SCHEME = "vscode-webview";
 const DRIVE_LETTERS = [..."abcdefghijklmnopqrstuvwxyz"].flatMap((c) => [c, c.toUpperCase()]);
 
 /**
- * Readonly表示でMarkdown内の生HTMLを無害化するスキーマ
+ * 閲覧モードと編集モードで、Markdown内の生HTMLを無害化するスキーマ
  *
  * 基本はGitHubと同じ許可リスト（rehype-sanitizeの既定）。このアプリの表示に必要な分だけ広げる。
  * - class / style: 生HTMLの見た目（既存の表示を維持する）
