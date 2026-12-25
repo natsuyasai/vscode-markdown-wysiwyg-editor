@@ -6,6 +6,11 @@ overrides:
   mocha: ^12.0.3
   # katex: mermaid などが要求する旧版を置き換える
   katex: ^0.19.0
+  # 以下は、開発ツールが要求する範囲に、既知の脆弱性の修正版がないものを置き換える
+  "glob@^13": ^14.0.6 # mocha、c8、@vscode/test-cli など
+  "minimatch@^10": ^11.0.10 # @vscode/vsce、mocha、c8 など
+  "semver@^7": ^7.8.6 # @cucumber/cucumber が旧版を固定している
+  "uuid@^11": ^11.1.1 # @cucumber/messages が旧版を固定している
 
 # 依存のインストール時スクリプトは、ここで true にしたものだけが実行される
 allowBuilds:
