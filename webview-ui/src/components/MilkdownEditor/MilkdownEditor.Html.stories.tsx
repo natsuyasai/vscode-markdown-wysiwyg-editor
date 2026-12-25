@@ -1,0 +1,75 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, waitFor } from "storybook/test";
+import { MilkdownEditor } from "@/components/MilkdownEditor";
+
+const htmlBlocks = `# HTMLブロック
+
+<div align="center">
+  <h2>中央揃えの見出し</h2>
+  <p>段落と<b>太字</b>、<a href="https://example.com">リンク</a>、<code>code</code></p>
+</div>
+
+<table>
+  <tr><th>名前</th><th>値</th></tr>
+  <tr><td>a</td><td>1</td></tr>
+</table>
+
+<ul><li>項目1</li><li>項目2</li></ul>
+
+<details open>
+<summary>開いた折りたたみ</summary>
+折りたたみの中身
+</details>
+
+空行で分断された折りたたみ:
+
+<details>
+<summary>見出し</summary>
+
+**Markdown** の中身
+
+</details>
+
+描画しても見えないもの:
+
+<!-- コメント
+2行目 -->
+
+<iframe src="https://example.com"></iframe>
+`;
+
+const meta: Meta<typeof MilkdownEditor> = {
+  title: "Components/MilkdownEditor/HTML",
+  component: MilkdownEditor,
+  args: { value: htmlBlocks, onChange: fn() },
+  decorators: [
+    (Story) => (
+      <div style={{ height: "100vh", width: "100vw" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      await expect(canvasElement.querySelectorAll("[data-html-preview] > *")).toHaveLength(4);
+    });
+    await expect(canvasElement.querySelector("[data-html-preview] h2")).toHaveTextContent(
+      "中央揃えの見出し"
+    );
+    await expect(canvasElement.querySelectorAll("[data-html-fragment]")).toHaveLength(2);
+    await expect(canvasElement.querySelectorAll("[data-html-source]")).toHaveLength(2);
+  },
+};
+
+export default meta;
+type Story = StoryObj<typeof MilkdownEditor>;
+
+export const BlocksLight: Story = {
+  args: { theme: "light" },
+  name: "HTMLブロック - Light",
+};
+
+export const BlocksDark: Story = {
+  args: { theme: "dark" },
+  name: "HTMLブロック - Dark",
+};

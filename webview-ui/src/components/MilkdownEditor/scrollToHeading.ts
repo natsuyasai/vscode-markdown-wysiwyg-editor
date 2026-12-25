@@ -1,4 +1,5 @@
 import type { HeadingItem } from "@/utilities/extractHeadings";
+import { isInHtmlPreview } from "@/utilities/headingElements";
 
 export function scrollToHeadingInEditor(
   container: HTMLElement | null,
@@ -14,9 +15,9 @@ export function scrollToHeadingInEditor(
     return;
   }
 
-  // 空の見出しはアウトラインに載らないので、対応付けでも数えない
+  // 空の見出しとHTMLの見出しはアウトラインに載らないので、対応付けでも数えない
   const headingElements = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(
-    (element) => (element.textContent ?? "").trim() !== ""
+    (element) => (element.textContent ?? "").trim() !== "" && !isInHtmlPreview(element)
   );
   const target = headingElements[index];
   if (target === undefined) {

@@ -1,4 +1,5 @@
 import { generateHeadingId } from "./extractHeadings";
+import { isInHtmlPreview } from "./headingElements";
 
 const HEADINGS = "h1, h2, h3, h4, h5, h6";
 
@@ -7,7 +8,7 @@ function findByOutlineId(headings: readonly Element[], id: string): Element | un
   const counts = new Map<string, number>();
   return headings.find((heading) => {
     const text = (heading.textContent ?? "").trim();
-    if (text === "") {
+    if (text === "" || isInHtmlPreview(heading)) {
       return false;
     }
     const baseId = generateHeadingId(text);

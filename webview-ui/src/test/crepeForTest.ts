@@ -1,5 +1,5 @@
 import { Crepe } from "@milkdown/crepe";
-import { editorViewCtx } from "@milkdown/kit/core";
+import { type Editor, editorViewCtx } from "@milkdown/kit/core";
 import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { replaceAll } from "@milkdown/utils";
@@ -9,7 +9,7 @@ import { cleanupMarkdown } from "@/utilities/markdownCleanup";
 import { mergeUserEdits } from "@/utilities/threeWayMerge";
 
 /** 実際のエディタと同じ読み込み・書き出しの設定をした Crepe を、jsdom上に作る */
-export async function createCrepeForTest(): Promise<Crepe> {
+export async function createCrepeForTest(configure?: (editor: Editor) => void): Promise<Crepe> {
   const observer = class {
     observe = vi.fn();
     unobserve = vi.fn();
@@ -19,6 +19,7 @@ export async function createCrepeForTest(): Promise<Crepe> {
   vi.stubGlobal("ResizeObserver", observer);
   const crepe = new Crepe({ root: document.body.appendChild(document.createElement("div")) });
   configureSerialization(crepe.editor);
+  configure?.(crepe.editor);
   await crepe.create();
   return crepe;
 }

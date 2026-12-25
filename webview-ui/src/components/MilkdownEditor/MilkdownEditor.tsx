@@ -44,6 +44,7 @@ import { createDocChangePlugin } from "./docChangePlugin";
 import { editorLocale } from "./editorLocale";
 import { createExternalUpdateTransaction, type ExternalUpdateOptions } from "./externalUpdate";
 import { createGanttPreviewResizer } from "./ganttPreviewResizer";
+import { createHtmlBlockPlugin } from "./htmlBlockView";
 import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
@@ -134,9 +135,11 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
   const themeRef = useRef(theme);
   const onContentLoadedRef = useRef(onContentLoaded);
   const valueRef = useRef(value);
+  const baseUriRef = useRef(baseUri);
 
   // refを最新の値で更新
   valueRef.current = value;
+  baseUriRef.current = baseUri;
   readonlyRef.current = readonly;
   themeRef.current = theme;
   onContentLoadedRef.current = onContentLoaded;
@@ -284,6 +287,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     const initializeEditor = async () => {
       configureSerialization(crepe.editor);
       crepe.editor.use(tableCellClickPlugin).use(docChangePlugin);
+      crepe.editor.use(createHtmlBlockPlugin(() => baseUriRef.current));
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
       await crepe.editor.remove(history);
 

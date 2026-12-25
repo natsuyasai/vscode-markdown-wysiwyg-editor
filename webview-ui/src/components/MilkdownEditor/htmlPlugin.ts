@@ -79,7 +79,7 @@ const BLOCK_TAGS = new Set([
 const TAG_NAME_REGEX = /^<\/?([a-zA-Z][a-zA-Z0-9-]*)/;
 
 // HTMLがブロックレベルかどうかを判定
-function isBlockHtml(html: string): boolean {
+export function isBlockHtml(html: string): boolean {
   const trimmed = html.trim();
 
   // タグ名を抽出
@@ -117,7 +117,7 @@ function isBlockHtml(html: string): boolean {
 
 // HTMLをプレーンテキストとして表示するDOM要素を作成する
 // 編集モードでは、HTMLタグをそのまま文字列として表示
-function createHtmlElement(html: string, forceBlock: boolean): HTMLElement {
+export function createHtmlElement(html: string, forceBlock: boolean): HTMLElement {
   const isBlock = forceBlock || isBlockHtml(html);
   const container = isBlock ? document.createElement("div") : document.createElement("span");
 

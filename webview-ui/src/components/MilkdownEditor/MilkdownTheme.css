@@ -424,3 +424,59 @@
 :root[data-link-modifier="meta"] .milkdown .ProseMirror a:hover::after {
   content: "Cmd+クリックで開く";
 }
+
+/* ========================================
+   HTMLブロック
+   ======================================== */
+
+/* ProseMirrorが前後に置くカーソル用の要素で、上下に空行ができないよう、行の中に置く */
+.milkdown .ProseMirror :is([data-html-preview], [data-html-source]) {
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
+}
+
+/* 画面に固定する指定（position: fixed）のある内容が、エディタの操作部品に重ならないよう、ブロックの中に収める */
+.milkdown .ProseMirror [data-html-preview] {
+  contain: layout;
+  white-space: normal;
+}
+
+.milkdown .ProseMirror [data-html-preview] summary {
+  cursor: pointer;
+}
+
+.milkdown .ProseMirror [data-html-preview] :is(ul, ol) {
+  padding-left: 2em;
+}
+
+.milkdown .ProseMirror [data-html-preview] table {
+  border-collapse: collapse;
+}
+
+.milkdown .ProseMirror [data-html-preview] :is(th, td) {
+  padding: 4px 16px;
+  border: 1px solid color-mix(in srgb, var(--crepe-color-outline), transparent 60%);
+}
+
+.milkdown .ProseMirror :is([data-html-fragment], [data-html-source]) {
+  color: var(--crepe-color-on-surface-variant);
+  font-family: var(--crepe-font-code);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.milkdown .ProseMirror [data-html-fragment] {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--crepe-color-outline);
+  border-radius: 4px;
+  background: var(--crepe-color-surface);
+  white-space: normal;
+}
+
+.milkdown .ProseMirror [data-html-source] {
+  opacity: 0.8;
+  white-space: pre-wrap;
+}

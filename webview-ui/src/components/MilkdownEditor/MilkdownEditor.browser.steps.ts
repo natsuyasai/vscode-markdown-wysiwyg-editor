@@ -18,6 +18,8 @@ interface EditorWorld {
   loaded: string[];
   /** 開いたときのMarkdown */
   opened: string;
+  /** 文書のディレクトリ */
+  baseUri?: string;
   /** 外部（拡張機能）からの更新を与える */
   setExternal?: (markdown: string) => void;
   /** 配色テーマを切り替える（エディタが作り直される） */
@@ -61,6 +63,7 @@ function EditorHost({ state, initial }: { state: EditorWorld; initial: string })
     theme,
     onChange: handleChange,
     onContentLoaded: handleContentLoaded,
+    baseUri: state.baseUri,
   });
 }
 
@@ -72,9 +75,11 @@ function editorRoot(): Element {
   return root;
 }
 
+/** HTMLブロックの描画結果の中の見出しは、アウトラインに載らないため含めない */
 function editorHeadings(): HTMLElement[] {
   return [...editorRoot().querySelectorAll<HTMLElement>(HEADING_SELECTOR)].filter(
-    (heading) => (heading.textContent ?? "").trim() !== ""
+    (heading) =>
+      (heading.textContent ?? "").trim() !== "" && heading.closest("[data-html-preview]") === null
   );
 }
 
@@ -126,6 +131,13 @@ Given(
   "編集モードで次のMarkdownを開く:",
   async (world: QuickPickleWorldInterface, markdown: DocString) => {
     await openEditor(world, markdown.toString());
+  }
+);
+
+Given(
+  "編集モードの文書のディレクトリが{string}である",
+  (world: QuickPickleWorldInterface, baseUri: string) => {
+    worldData(world).baseUri = baseUri;
   }
 );
 
