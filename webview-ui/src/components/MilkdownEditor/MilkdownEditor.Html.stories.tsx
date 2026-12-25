@@ -101,3 +101,35 @@ export const EditingDark: Story = {
   args: { ...editingStory.args, theme: "dark" },
   name: "HTMLブロックの編集中 - Dark",
 };
+
+const slashMenuStory: Story = {
+  args: { value: "" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const paragraph = await waitFor(() => {
+      const element = canvasElement.querySelector(".ProseMirror p");
+      if (!element) {
+        throw new Error("編集領域が描画されていません");
+      }
+      return element;
+    });
+    await userEvent.click(paragraph);
+    await userEvent.keyboard("/html");
+    const item = await canvas.findByText("HTML", {
+      selector: ".milkdown-slash-menu[data-show='true'] *",
+    });
+    await expect(item).toBeInTheDocument();
+  },
+};
+
+export const SlashMenuLight: Story = {
+  ...slashMenuStory,
+  args: { ...slashMenuStory.args, theme: "light" },
+  name: "「／」メニューのHTML - Light",
+};
+
+export const SlashMenuDark: Story = {
+  ...slashMenuStory,
+  args: { ...slashMenuStory.args, theme: "dark" },
+  name: "「／」メニューのHTML - Dark",
+};

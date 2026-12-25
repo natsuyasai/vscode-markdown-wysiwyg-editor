@@ -55,8 +55,8 @@ import { insertTable } from "./insertTable";
 import "./MilkdownTheme.css";
 import { readCaret, restoreCaret } from "./restoreCaret";
 import { scrollToHeadingInEditor } from "./scrollToHeading";
+import { addHtmlMenuItem, combineMenus, openPickerFromTableMenu } from "./slashMenu";
 import { tableCellClickPlugin } from "./tableCellClick";
-import { openPickerFromTableMenu } from "./tableMenu";
 
 /** CRLFをLFに正規化する（CodeMirror/ProseMirror間の位置ずれ防止） */
 function normalizeLineEndings(text: string): string {
@@ -230,7 +230,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
         ...editorLocale,
         [Crepe.Feature.BlockEdit]: {
           ...editorLocale[Crepe.Feature.BlockEdit],
-          buildMenu: openPickerFromTableMenu(setTablePickerAnchor),
+          buildMenu: combineMenus(openPickerFromTableMenu(setTablePickerAnchor), addHtmlMenuItem),
           // 左の余白に収める（MilkdownTheme.cssの .milkdown-block-handle を参照）
           blockHandle: { getOffset: () => 2 },
         },

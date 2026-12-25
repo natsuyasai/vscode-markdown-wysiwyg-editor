@@ -166,3 +166,17 @@ Then("HTMLの編集による文書の変更は送られない", async (world: Qu
 Then("次の内容が保存される:", async (world: QuickPickleWorldInterface, expected: DocString) => {
   await expect.poll(() => dataOf(world).saved, WAIT).toEqual([`${expected.toString()}\n`]);
 });
+
+When(
+  "編集の反映を待ってから、HTMLの編集中に{string}とキー入力する",
+  async (_world: unknown, keys: string) => {
+    // 挿入による変更が、エディタ（200ms）と同期（500ms）の待ち時間を過ぎて反映される
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await userEvent.keyboard(keys);
+  }
+);
+
+Then("HTMLの編集欄は空で、フォーカスがある", async () => {
+  await expect.element(source(), WAIT).toHaveValue("");
+  await expect.element(source(), WAIT).toHaveFocus();
+});

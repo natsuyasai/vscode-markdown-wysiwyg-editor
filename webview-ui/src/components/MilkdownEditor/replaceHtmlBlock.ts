@@ -11,9 +11,9 @@ export const HTML_NODE = "html";
 /**
  * 内容が空であることを表すHTML
  *
- * 編集の途中で空になったHTMLを文書に置いておくときに使う。空の段落と同じ書き方なので、保存では取り除かれる。
+ * 挿入した直後や、編集の途中で空になったHTMLを文書に置いておくときに使う。空の段落と同じ書き方なので、保存では取り除かれる。
  */
-const EMPTY_HTML = "<br />";
+export const EMPTY_HTML = "<br />";
 
 const CELL_TYPES = ["table_cell", "table_header"];
 

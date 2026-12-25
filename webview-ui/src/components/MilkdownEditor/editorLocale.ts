@@ -1,5 +1,8 @@
 import { Crepe, type CrepeConfig } from "@milkdown/crepe";
 
+/** 「/」メニューに追加するHTMLの項目 */
+export const htmlMenuLabel = "HTML";
+
 /** エディタ（Crepe）が表示する文言の日本語訳 */
 export const editorLocale = {
   [Crepe.Feature.CodeMirror]: {

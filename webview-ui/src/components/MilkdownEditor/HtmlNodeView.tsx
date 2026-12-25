@@ -5,7 +5,13 @@ import { createRoot } from "react-dom/client";
 import { classifyHtmlBlock } from "../../utilities/classifyHtmlBlock";
 import { HTML_PREVIEW_ATTRIBUTE } from "../../utilities/headingElements";
 import { SanitizedMarkdown } from "../SanitizedMarkdown";
-import { createHtmlReplacement, draftValue, HTML_NODE, sourceOf } from "./replaceHtmlBlock";
+import {
+  createHtmlReplacement,
+  draftValue,
+  EMPTY_HTML,
+  HTML_NODE,
+  sourceOf,
+} from "./replaceHtmlBlock";
 
 export interface HtmlNodeViewOptions {
   /** 文書のディレクトリ。エディタを作った後に分かることがあるため、描画のたびに取得する */
@@ -209,7 +215,12 @@ export class HtmlNodeView implements NodeView {
     const { state } = this.#view;
     let { tr } = state;
     let end = position + this.#node.nodeSize;
-    if (source !== "" && source === sourceOf(original)) {
+    if (source.trim() === "" && original === EMPTY_HTML) {
+      // 挿入したHTMLに何も入力しなかった。挿入する前の空の段落に戻して、続けて入力できるようにする
+      const { $from } = NodeSelection.create(state.doc, position);
+      tr.replaceWith($from.before(), $from.after(), $from.parent.type.create());
+      end = position;
+    } else if (source !== "" && source === sourceOf(original)) {
       if (this.#value !== original) {
         tr.setNodeAttribute(position, "value", original);
       }
