@@ -12,11 +12,14 @@ export type HeadingItem = {
 };
 
 export function generateHeadingId(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\sぁ-ゖ゠-ヿ一-龯가-힯-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+$/, "");
+  return (
+    text
+      .toLowerCase()
+      // 文字（どの言語でも）・数字・`_`・`-`・空白だけを残す（GitHubの見出しのIDと同じ考え方）
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\s-]/gu, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+$/, "")
+  );
 }
 
 // アウトライン・Readonly表示・編集モードで同じ解釈になるよう、CommonMark + GFM + 数式のパーサを使う

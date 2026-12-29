@@ -8,11 +8,14 @@ export type HeadingToken = Tokens.Heading & { id?: string };
  * WebView側の generateHeadingId（webview-ui/src/utilities/extractHeadings.ts）と同じ規則にする。
  */
 function generateHeadingId(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\sぁ-ゖ゠-ヿ一-龯가-힯-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+$/, "");
+  return (
+    text
+      .toLowerCase()
+      // 文字（どの言語でも）・数字・`_`・`-`・空白だけを残す（GitHubの見出しのIDと同じ考え方）
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\s-]/gu, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+$/, "")
+  );
 }
 
 /**

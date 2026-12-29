@@ -10,6 +10,16 @@ describe("generateHeadingId", () => {
     expect(generateHeadingId("見出しテスト")).toBe("見出しテスト");
   });
 
+  it.each([
+    ["日々の記録", "日々の記録"],
+    ["Café Résumé", "café-résumé"],
+    ["Привет мир", "привет-мир"],
+    ["ＡＢＣ１２３", "ａｂｃ１２３"],
+    ["snake_case 名", "snake_case-名"],
+  ])("どの言語の文字と数字も残す: %j", (text, id) => {
+    expect(generateHeadingId(text)).toBe(id);
+  });
+
   it("特殊文字を除去する", () => {
     expect(generateHeadingId("Hello! World?")).toBe("hello-world");
   });
