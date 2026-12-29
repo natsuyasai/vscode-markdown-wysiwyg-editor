@@ -276,6 +276,11 @@ function findDestinations(markdown: string): Destination[] {
     if (match.index > 0 && markdown[match.index - 1] === "\\") {
       continue;
     }
+    if (match[1] === "" && match[2].startsWith("![")) {
+      // 画像を囲むリンク `[![alt](image)](link)`: 内側の画像から読み直す
+      pattern.lastIndex = match.index + 1;
+      continue;
+    }
     const openParen = match.index + match[0].length - 1;
     const range = parseDestination(markdown, openParen);
     if (!range) {

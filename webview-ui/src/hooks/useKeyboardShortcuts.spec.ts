@@ -360,4 +360,27 @@ describe("useKeyboardShortcuts", () => {
     expect(mockHandler).toHaveBeenCalledTimes(1);
     expect(forwardedToVsCode).not.toHaveBeenCalled();
   });
+
+  it("英字以外のキー配列でも、同じ位置のキーでショートカットが動作すること", () => {
+    renderHook(() =>
+      useKeyboardShortcuts({ shortcuts: [{ key: "s", ctrl: true, handler: mockHandler }] })
+    );
+
+    // ロシア語配列の Ctrl+S（key は "ы"、キーの位置は KeyS）
+    const event = new KeyboardEvent("keydown", { key: "ы", code: "KeyS", ctrlKey: true });
+    document.dispatchEvent(event);
+
+    expect(mockHandler).toHaveBeenCalledWith(event);
+  });
+
+  it("英字の配列で別の文字が割り当てられたキーは、位置が同じでも動作しないこと", () => {
+    renderHook(() =>
+      useKeyboardShortcuts({ shortcuts: [{ key: "s", ctrl: true, handler: mockHandler }] })
+    );
+
+    // Dvorak配列では、KeyS の位置のキーは "o"
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "o", code: "KeyS", ctrlKey: true }));
+
+    expect(mockHandler).not.toHaveBeenCalled();
+  });
 });

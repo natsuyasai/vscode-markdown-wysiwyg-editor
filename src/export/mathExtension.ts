@@ -23,6 +23,11 @@ function renderMath(tex: string, displayMode: boolean): string {
   }
 }
 
+/** 独立した行に表示する数式 */
+export function renderDisplayMath(tex: string): string {
+  return `<div class="math-display">${renderMath(tex, true)}</div>\n`;
+}
+
 /** 通常の文字として出力するトークン（中身はMarkdownとして解釈しない） */
 function literal(raw: string): Tokens.Text {
   return { type: "text", raw, text: raw };
@@ -102,7 +107,7 @@ const blockMath: TokenizerAndRendererExtension = {
     return { type: "blockMath", raw, text };
   },
   renderer(token) {
-    return `<div class="math-display">${renderMath(token.text as string, true)}</div>\n`;
+    return renderDisplayMath(token.text as string);
   },
 };
 

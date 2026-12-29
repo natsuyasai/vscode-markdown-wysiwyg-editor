@@ -6,9 +6,12 @@ import { highlightCodeBlock } from "./codeHighlight";
 import { diagramImageTag } from "./diagramImage";
 import { stripFrontmatter } from "./frontmatter";
 import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "./headingIds";
-import { maskInlineMath, mathExtensions } from "./mathExtension";
+import { maskInlineMath, mathExtensions, renderDisplayMath } from "./mathExtension";
 import { embedImagesInHtml, resolveImageDataUri } from "./imageEmbedder";
 import { generateHtmlDocument, generateScopedHtmlDocument } from "./htmlTemplate";
+
+/** 数式として出力するコードブロックの言語（閲覧モードと同じ） */
+const MATH_LANGUAGES: ReadonlySet<string> = new Set(["math", "latex"]);
 
 export interface ExportOptions {
   theme: "light" | "dark";
@@ -100,6 +103,10 @@ export function renderMarkdownToHtml(
       },
       code({ text, lang }: Tokens.Code): string | false {
         const language = extractLang(lang);
+        // 閲覧モードと同じく、数式のコードブロックは数式として出力する
+        if (MATH_LANGUAGES.has(language.toLowerCase())) {
+          return renderDisplayMath(text.replace(/\n$/, ""));
+        }
         if (language.toLowerCase() === "mermaid" && mermaidImages) {
           const dataUri = mermaidImages.get(text.trim());
           if (dataUri) {

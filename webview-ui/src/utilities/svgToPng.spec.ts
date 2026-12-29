@@ -73,4 +73,11 @@ describe("rasterizeSvgToPng", () => {
 
     expect(drawnSize()).toEqual([80, 40]);
   });
+
+  it("大きすぎてPNGにできなかったときは null を返す（壊れた画像を返さない）", async () => {
+    // canvasの上限を超えると、toDataURL は中身のない "data:," を返す
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,");
+
+    expect(await rasterizeSvgToPng(mermaidSvg)).toBeNull();
+  });
 });

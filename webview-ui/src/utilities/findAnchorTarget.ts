@@ -30,14 +30,21 @@ function decodeAnchor(anchor: string): string {
 
 /** `#見出し` の移動先の要素を返す */
 export function findAnchorTarget(anchor: string): Element | undefined {
-  const id = decodeAnchor(anchor).toLowerCase().replace(/\s+/g, "-");
+  const decoded = decodeAnchor(anchor);
+  const id = decoded.toLowerCase().replace(/\s+/g, "-");
   if (id === "") {
     return undefined;
   }
   const editor = document.querySelector(".ProseMirror");
   const root = editor ?? document.querySelector(".markdown-viewer") ?? document.body;
   const headings = [...root.querySelectorAll(HEADINGS)];
-  const byElementId = document.getElementById(id) ?? undefined;
+  // HTMLで書かれたidは大文字を含むことがあるため、書かれたとおりのidを先に探す
+  const byElementId =
+    document.getElementById(decoded) ??
+    document.getElementById(id) ??
+    [...root.querySelectorAll("a[name]")].find(
+      (element) => element.getAttribute("name") === decoded
+    );
   const byOutlineId = findByOutlineId(headings, id);
   // 編集領域の見出し要素のidは、アウトラインと規則が異なる
   return (

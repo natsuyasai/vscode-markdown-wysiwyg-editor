@@ -207,6 +207,34 @@ suite("htmlExporter", () => {
    * 特性テスト（characterization test）。
    * markedの更新でエクスポートHTMLの出力が変わらないことを確認する。期待値は現行（marked 18.0 + 見出しid・色分けの拡張）の出力を固定したもの。
    */
+  suite("renderMarkdownToHtml（見出しのid）", () => {
+    for (const [heading, id] of [
+      ["日々の記録", "日々の記録"],
+      ["Café Résumé", "café-résumé"],
+      ["Привет мир", "привет-мир"],
+      ["Hello! World?", "hello-world"],
+    ]) {
+      test(`「${heading}」のidは、どの言語の文字も残して「${id}」になること`, () => {
+        assert.strictEqual(
+          renderMarkdownToHtml(`## ${heading}`),
+          `<h2 id="${id}">${heading}</h2>\n`
+        );
+      });
+    }
+  });
+
+  suite("renderMarkdownToHtml（数式のコードブロック）", () => {
+    for (const language of ["math", "latex"]) {
+      test(`${language} のコードブロックは、閲覧モードと同じく数式として出力されること`, () => {
+        const html = renderMarkdownToHtml("```" + language + "\nx^2\n```");
+
+        assert.ok(html.startsWith('<div class="math-display"><span class="katex">'), html);
+        assert.ok(html.includes("<math"), html);
+        assert.ok(!html.includes("<pre>"), html);
+      });
+    }
+  });
+
   suite("renderMarkdownToHtml（markedの出力の特性）", () => {
     const cases: Array<{ name: string; markdown: string; html: string }> = [
       {

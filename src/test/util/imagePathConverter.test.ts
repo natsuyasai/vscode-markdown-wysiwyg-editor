@@ -58,6 +58,19 @@ suite("imagePathConverter", () => {
       assert.strictEqual(display, "![a](https://res.test/work/docs/shot%20%281%29.png)");
     });
 
+    test("リンクで囲んだ画像も変換され、戻すと元の文字列に一致すること", () => {
+      const env = createEnv(["/work/docs/thumb.png", "/work/docs/full.png"]);
+      const markdown =
+        "[![thumb](thumb.png)](full.png) と [![logo](./thumb.png)](https://example.com)";
+      const { display, restored } = roundTrip(markdown, env);
+      assert.strictEqual(
+        display,
+        "[![thumb](https://res.test/work/docs/thumb.png)](full.png) と " +
+          "[![logo](https://res.test/work/docs/thumb.png?wysiwyg-variant=2)](https://example.com)"
+      );
+      assert.strictEqual(restored, markdown);
+    });
+
     test("許可したディレクトリの外にある画像は変換されないこと", () => {
       const env = createEnv(["/work/shared/out.png"]);
       const { display } = roundTrip("![a](../shared/out.png)", env);

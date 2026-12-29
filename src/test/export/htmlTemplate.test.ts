@@ -27,6 +27,18 @@ suite("htmlTemplate", () => {
       assert.ok(result.includes(customCss));
     });
 
+    test("カスタムCSSの中の </style> で、スタイルの外へ出られないこと", () => {
+      const customCss = "a { color: red; }</style><script>alert(1)</script>";
+      for (const result of [
+        generateHtmlDocument("<p>Hello</p>", "Test", "light", customCss),
+        generateScopedHtmlDocument("<p>Hello</p>", "Test", "light", false, customCss),
+        generateScopedHtmlDocument("<p>Hello</p>", "Test", "light", true, customCss),
+      ]) {
+        assert.ok(!result.includes("</style><script>alert(1)"), result);
+        assert.ok(result.includes("a { color: red; }"));
+      }
+    });
+
     test("タイトルのHTMLエスケープが行われること", () => {
       const result = generateHtmlDocument("<p>Hello</p>", '<script>alert("xss")</script>', "light");
 

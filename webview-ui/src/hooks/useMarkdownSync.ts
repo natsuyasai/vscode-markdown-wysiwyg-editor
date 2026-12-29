@@ -212,6 +212,10 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   );
 
   const handleApply = useCallback(() => {
+    if (originalRef.current === null) {
+      // 文書をまだ受け取っていない: 送ると、空の内容で文書を上書きして保存してしまう
+      return;
+    }
     commitPendingInput();
     collectEditorOutput();
     cancelScheduledUpdate();

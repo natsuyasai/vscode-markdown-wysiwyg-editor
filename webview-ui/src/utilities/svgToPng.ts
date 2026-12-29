@@ -81,7 +81,9 @@ export async function rasterizeSvgToPng(svg: string): Promise<string | null> {
     }
 
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/png");
+    const dataUri = canvas.toDataURL("image/png");
+    // canvasの上限を超える大きさでは、中身のない "data:," が返る
+    return dataUri.startsWith("data:image/png") ? dataUri : null;
   } catch {
     return null;
   }

@@ -76,6 +76,74 @@ function avoidIntrawordUnderscore(base: Handle): Handle {
   };
 }
 
+type CharacterKind = "whitespace" | "punctuation" | "letter";
+
+/** 装飾の記号が開始・終了として働くかを決める、隣の文字の種類（行頭・行末は空白と同じ） */
+function characterKind(character: string): CharacterKind {
+  if (character === "" || /\s/u.test(character)) {
+    return "whitespace";
+  }
+  return /[\p{P}\p{S}]/u.test(character) ? "punctuation" : "letter";
+}
+
+/**
+ * 装飾の記号の外側と内側の文字を、文字参照にする必要があるか
+ *
+ * 記号の内側が記号や空白で、外側が文字のとき（`これは**「強調」**です` など）、
+ * そのままでは開始・終了として働かず、読み直すと `**` が文字として残る。
+ * 判定は mdast-util-to-markdown の標準の書き出しと同じ。
+ */
+function boundaryEncoding(
+  outside: string,
+  inside: string,
+  marker: string
+): { inside: boolean; outside: boolean } {
+  const outsideKind = characterKind(outside);
+  const insideKind = characterKind(inside);
+  if (insideKind === "whitespace") {
+    return { inside: true, outside: outsideKind !== "punctuation" };
+  }
+  if (outsideKind !== "letter") {
+    return { inside: false, outside: false };
+  }
+  if (insideKind === "punctuation") {
+    return { inside: false, outside: true };
+  }
+  // 文字どうし: `_` は単語の途中では働かない
+  return { inside: marker === "_", outside: marker === "_" };
+}
+
+function characterReference(character: string): string {
+  return `&#x${character.charCodeAt(0).toString(16).toUpperCase()};`;
+}
+
+/**
+ * 装飾の記号（`markerLength` 個の `*` `_` `~`）が、読み直しても開始・終了として働くように書き出す
+ *
+ * Milkdownと取り消し線の書き出しは、記号の前後の文字を見ない。内側は文字参照にし、
+ * 外側は state に伝えて、前後の文字を書き出す側（containerPhrasing）に文字参照にさせる。
+ */
+function keepAttentionWorking(base: Handle, markerLength: number): Handle {
+  return (node, parent, state, info) => {
+    const value = base(node, parent, state, info);
+    let between = value.slice(markerLength, value.length - markerLength);
+    if (between === "") {
+      return value;
+    }
+    const marker = value.charAt(0);
+    const open = boundaryEncoding(info.before.slice(-1), between.charAt(0), marker);
+    if (open.inside) {
+      between = characterReference(between.charAt(0)) + between.slice(1);
+    }
+    const close = boundaryEncoding(info.after.charAt(0), between.slice(-1), marker);
+    if (close.inside) {
+      between = between.slice(0, -1) + characterReference(between.slice(-1));
+    }
+    state.attentionEncodeSurroundingInfo = { before: open.outside, after: close.outside };
+    return value.slice(0, markerLength) + between + value.slice(value.length - markerLength);
+  };
+}
+
 /** `<>` で囲んでも、文字とURLがそのまま読み直せるか */
 function isSafeInAngleBrackets({ url }: Link): boolean {
   // `<>` の中ではエスケープが効かず、`\\` が増えたり、`|` で表のセルが分かれたりする
@@ -115,8 +183,9 @@ export function keepNotation(state: State): void {
     link: keepResourceLink,
     list: keepListNotation,
     listItem: keepListItemPadding,
-    emphasis: avoidIntrawordUnderscore,
-    strong: avoidIntrawordUnderscore,
+    emphasis: (base) => keepAttentionWorking(avoidIntrawordUnderscore(base), 1),
+    strong: (base) => keepAttentionWorking(avoidIntrawordUnderscore(base), 2),
+    delete: (base) => keepAttentionWorking(base, 2),
   };
   const handlers = state.handlers as Record<string, Handle>;
   for (const [type, wrap] of Object.entries(wrappers)) {
