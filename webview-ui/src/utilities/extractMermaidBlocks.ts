@@ -1,48 +1,31 @@
-/**
- * フェンスドコードブロックの開始行にマッチする正規表現
- * - 先頭0〜3スペースのインデントを許容する
- * - フェンス文字はバックティック（```）のみを対象とする
- * - info stringをキャプチャする（前後の空白は呼び出し側でtrimして判定する）
- */
-const FENCE_START_REGEX = /^ {0,3}```([^\n]*)\n/gm;
+import type { Nodes } from "mdast";
+import { parseMarkdown } from "./markdownAst";
+
+function collectCodeBlocks(node: Nodes, language: string, blocks: string[]): void {
+  if (node.type === "code") {
+    // 言語は info string の最初の語（拡張機能のエクスポートと同じ解釈）
+    if (node.lang?.toLowerCase() === language) {
+      blocks.push(node.value);
+    }
+    return;
+  }
+  if ("children" in node) {
+    for (const child of node.children) {
+      collectCodeBlocks(child, language, blocks);
+    }
+  }
+}
 
 /**
- * Markdown文字列から、指定した言語のフェンスドコードブロックの中身を出現順に抽出する
- * - 対象はバックティック（```）によるフェンスドコードブロックのうち、info stringが
- *   指定の言語（小文字で渡す。大文字小文字を区別せず、前後空白は許容）であるもの
+ * Markdown文字列から、指定した言語のコードブロックの中身を出現順に抽出する
+ * - Markdownとして解釈するため、リストや引用の中のブロック、チルダのフェンスも対象になり、
+ *   字下げや引用の記号は中身に含まれない（拡張機能がエクスポートで照合する中身と一致する）
+ * - 言語は小文字で渡す（大文字小文字を区別せず、info string の最初の語と比べる）
  * - 返す各要素はフェンス行を含まないブロックの中身（trimすると図のソースそのものになる）
  */
 export function extractFencedBlocks(markdown: string, language: string): string[] {
   const blocks: string[] = [];
-
-  FENCE_START_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = FENCE_START_REGEX.exec(markdown)) !== null) {
-    const infoString = match[1];
-    const contentStart = match.index + match[0].length;
-
-    // 対応する閉じフェンスを探す（行頭0〜3スペース + ```）
-    const closingFenceRegex = /^ {0,3}```\s*$/m;
-    closingFenceRegex.lastIndex = 0;
-    const remaining = markdown.slice(contentStart);
-    const closingMatch = closingFenceRegex.exec(remaining);
-
-    const content = closingMatch ? remaining.slice(0, closingMatch.index) : remaining;
-    // 中身の末尾にある改行1個はフェンス行との区切りなので除去する
-    const contentWithoutTrailingNewline = content.endsWith("\n") ? content.slice(0, -1) : content;
-
-    if (infoString.trim().toLowerCase() === language) {
-      blocks.push(contentWithoutTrailingNewline);
-    }
-
-    // 次の検索位置を閉じフェンスの後ろに進める（ブロック内部を誤ってフェンス開始とみなさないため）
-    const nextIndex = closingMatch
-      ? contentStart + closingMatch.index + closingMatch[0].length
-      : markdown.length;
-    FENCE_START_REGEX.lastIndex = nextIndex;
-  }
-
+  collectCodeBlocks(parseMarkdown(markdown), language, blocks);
   return blocks;
 }
 

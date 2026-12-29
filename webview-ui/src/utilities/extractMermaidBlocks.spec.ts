@@ -48,7 +48,39 @@ describe("extractMermaidBlocks", () => {
   it("フェンス行に軽微な先頭インデント（0〜3スペース）があっても抽出できる", () => {
     const markdown = "   ```mermaid\n   graph TD\n   A-->B\n   ```";
     const result = extractMermaidBlocks(markdown);
-    expect(result[0]?.trim()).toBe("graph TD\n   A-->B");
+    expect(result).toEqual(["graph TD\nA-->B"]);
+  });
+
+  // エクスポートは、拡張機能がMarkdownとして解釈したコードの中身と照合して図を画像に置き換える。
+  // 字下げや引用の記号が残ると照合できず、図がコードのまま出力される
+  it.each([
+    ["リストの項目の中", "- item\n\n  ```mermaid\n  graph TD\n    A-->B\n  ```\n", "graph TD\n  A-->B"],
+    [
+      "入れ子のリストの中",
+      "- a\n  - b\n\n    ```mermaid\n    graph TD\n    A-->B\n    ```\n",
+      "graph TD\nA-->B",
+    ],
+    ["引用の中", "> ```mermaid\n> graph TD\n> A-->B\n> ```\n", "graph TD\nA-->B"],
+    ["チルダのフェンス", "~~~mermaid\ngraph TD\nA-->B\n~~~\n", "graph TD\nA-->B"],
+    ["4個以上のバッククォートのフェンス", "````mermaid\ngraph TD\nA-->B\n````\n", "graph TD\nA-->B"],
+    ["言語の後ろに付加情報がある", "```mermaid {x}\ngraph TD\nA-->B\n```\n", "graph TD\nA-->B"],
+  ])("%sの図を、Markdownとして解釈した中身で抽出する", (_name, markdown, expected) => {
+    expect(extractMermaidBlocks(markdown)).toEqual([expected]);
+  });
+
+  it("書き方の例として長いフェンスで囲んだ図は抽出せず、その後ろの図を抽出する", () => {
+    const markdown = [
+      "````md",
+      "```mermaid",
+      "graph TD",
+      "```",
+      "````",
+      "",
+      "```mermaid",
+      "graph LR",
+      "```",
+    ].join("\n");
+    expect(extractMermaidBlocks(markdown)).toEqual(["graph LR"]);
   });
 
   it("info stringが大文字小文字混在でも抽出できる（大文字小文字を区別しない）", () => {
