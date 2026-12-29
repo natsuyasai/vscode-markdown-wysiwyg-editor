@@ -54,7 +54,11 @@ describe("extractMermaidBlocks", () => {
   // エクスポートは、拡張機能がMarkdownとして解釈したコードの中身と照合して図を画像に置き換える。
   // 字下げや引用の記号が残ると照合できず、図がコードのまま出力される
   it.each([
-    ["リストの項目の中", "- item\n\n  ```mermaid\n  graph TD\n    A-->B\n  ```\n", "graph TD\n  A-->B"],
+    [
+      "リストの項目の中",
+      "- item\n\n  ```mermaid\n  graph TD\n    A-->B\n  ```\n",
+      "graph TD\n  A-->B",
+    ],
     [
       "入れ子のリストの中",
       "- a\n  - b\n\n    ```mermaid\n    graph TD\n    A-->B\n    ```\n",
@@ -62,7 +66,11 @@ describe("extractMermaidBlocks", () => {
     ],
     ["引用の中", "> ```mermaid\n> graph TD\n> A-->B\n> ```\n", "graph TD\nA-->B"],
     ["チルダのフェンス", "~~~mermaid\ngraph TD\nA-->B\n~~~\n", "graph TD\nA-->B"],
-    ["4個以上のバッククォートのフェンス", "````mermaid\ngraph TD\nA-->B\n````\n", "graph TD\nA-->B"],
+    [
+      "4個以上のバッククォートのフェンス",
+      "````mermaid\ngraph TD\nA-->B\n````\n",
+      "graph TD\nA-->B",
+    ],
     ["言語の後ろに付加情報がある", "```mermaid {x}\ngraph TD\nA-->B\n```\n", "graph TD\nA-->B"],
   ])("%sの図を、Markdownとして解釈した中身で抽出する", (_name, markdown, expected) => {
     expect(extractMermaidBlocks(markdown)).toEqual([expected]);
