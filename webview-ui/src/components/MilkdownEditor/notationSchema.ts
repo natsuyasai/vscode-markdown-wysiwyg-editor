@@ -1,6 +1,6 @@
 import type { Ctx, SliceType } from "@milkdown/kit/ctx";
 import { bulletListSchema, orderedListSchema } from "@milkdown/kit/preset/commonmark";
-import { extendListItemSchemaForTask } from "@milkdown/kit/preset/gfm";
+import { extendListItemSchemaForTask, tableSchema } from "@milkdown/kit/preset/gfm";
 import type { AttributeSpec, Attrs, DOMOutputSpec, TagParseRule } from "@milkdown/kit/prose/model";
 import type {
   MarkSchema,
@@ -127,9 +127,10 @@ const INDENT = { default: 0, validate: "number" };
 const INCREMENT = { default: true, validate: "boolean" };
 const PADDING = { default: 1, validate: "number" };
 const FORM = { default: null, validate: "string|null" };
+const PADDED = { default: true, validate: "boolean" };
 
 /**
- * リストとリンクのスキーマに、利用者が書いた記法（annotateNotation）を持たせる
+ * リスト・リンク・表のスキーマに、利用者が書いた記法（annotateNotation）を持たせる
  *
  * 登録済みのスキーマを更新するため、ほかの拡張（`ctx.update(schema.key, ...)`）と併用できる。
  */
@@ -149,4 +150,5 @@ export function extendSchemasWithNotation(ctx: Ctx): void {
   });
   extend(extendListItemSchemaForTask.key, extendNode, { padding: PADDING });
   extend(linkHrefSchema.key, extendMark, { form: FORM });
+  extend(tableSchema.key, extendNode, { padded: PADDED });
 }

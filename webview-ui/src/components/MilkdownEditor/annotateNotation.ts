@@ -1,4 +1,4 @@
-import type { Link, List, ListItem, Nodes, Root } from "mdast";
+import type { Link, List, ListItem, Nodes, Root, Table } from "mdast";
 
 /**
  * 構文木に残らない、利用者が書いた記法
@@ -30,6 +30,11 @@ export interface ListItemNotation {
 export interface LinkNotation {
   /** 文字とURLが同じリンクの書き方。bareは囲みなし、resourceは `[]()`、nullは `<>` または指定なし */
   form: "bare" | "resource" | null;
+}
+
+export interface TableNotation {
+  /** セルを空白で埋めて、列の桁を揃えているか（falseなら、書き出しでも桁を揃えない） */
+  padded: boolean;
 }
 
 export type Annotated<Node, Notation> = Node & Partial<Notation>;
@@ -138,6 +143,19 @@ function annotateLink(link: Annotated<Link, LinkNotation>, source: string): void
   }
 }
 
+/** 行の、元のテキストでの文字数。求められない場合は undefined */
+function sourceLength(node: Nodes): number | undefined {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  return start === undefined || end === undefined ? undefined : end - start;
+}
+
+/** 見出し行とすべての行の長さが同じなら、桁を揃えた表とみなす（1行だけの表は判断できないため、揃えた表とする） */
+function annotateTable(table: Annotated<Table, TableNotation>): void {
+  const lengths = table.children.map(sourceLength);
+  table.padded = lengths.every((length) => length !== undefined && length === lengths[0]);
+}
+
 /** 元のテキストから記法を読み取り、構文木のノードに付ける */
 export function annotateNotation(tree: Root, source: string): void {
   const visit = (node: Nodes, enclosing?: EnclosingList) => {
@@ -145,6 +163,8 @@ export function annotateNotation(tree: Root, source: string): void {
       annotateListItem(node, source);
     } else if (node.type === "link") {
       annotateLink(node, source);
+    } else if (node.type === "table") {
+      annotateTable(node);
     }
     if (!("children" in node)) {
       return;
