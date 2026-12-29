@@ -41,8 +41,9 @@ function isInIndependentField(event: KeyboardEvent): boolean {
  * VS Codeは、windowまで届いたキーを自分のキーバインドとしても処理する。
  * エディタ内の履歴と二重に処理されたり、未反映の編集より先に文書が戻ったりしないよう、
  * どこにも届く前に止めて、未反映の編集・元に戻す要求の順に送る（vscode.postMessage が先に編集を送る）。
+ * 閲覧モード（readonly）では、キーを止めるだけで文書は変えない。
  */
-export function useHistoryKeys(): void {
+export function useHistoryKeys(readonly = false): void {
   useEffect(() => {
     const requestHistoryCommand = (event: KeyboardEvent) => {
       const command = historyCommandFor(event);
@@ -51,6 +52,10 @@ export function useHistoryKeys(): void {
       }
       event.preventDefault();
       event.stopPropagation();
+      if (readonly) {
+        // 閲覧モードでは文書を変えない（貼り付けやドロップと同じ扱い）
+        return;
+      }
       vscode.postMessage({ type: command });
     };
 
@@ -67,5 +72,5 @@ export function useHistoryKeys(): void {
       document.removeEventListener("keydown", requestHistoryCommand, true);
       document.removeEventListener("keydown", keepInField);
     };
-  }, []);
+  }, [readonly]);
 }
