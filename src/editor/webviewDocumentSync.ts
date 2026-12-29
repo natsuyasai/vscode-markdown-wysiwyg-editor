@@ -81,6 +81,8 @@ const defaultOperations: DocumentSyncOperations = {
 export class WebviewDocumentSync {
   /** 自分の反映によって TextDocument がなるはずのテキスト（エコー判定用） */
   private expectedText: string | undefined;
+  /** save() による保存の最中か */
+  private saving = false;
 
   constructor(
     private readonly document: vscode.TextDocument,
@@ -133,10 +135,13 @@ export class WebviewDocumentSync {
       return true;
     }
     let saved: boolean;
+    this.saving = true;
     try {
       saved = await this.operations.save(this.document);
     } catch {
       saved = false;
+    } finally {
+      this.saving = false;
     }
     if (!saved) {
       this.operations.showError(
@@ -144,6 +149,11 @@ export class WebviewDocumentSync {
       );
     }
     return saved;
+  }
+
+  /** WebViewの保存操作（save）による保存の最中か */
+  get isSaving(): boolean {
+    return this.saving;
   }
 
   /**

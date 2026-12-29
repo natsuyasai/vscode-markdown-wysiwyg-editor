@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { canReplaceDirtyTab, registerEditorCommands } from "../../editor/editorCommands";
-import { EditorPanels } from "../../editor/editorPanels";
+import { EditorPanels, flushBeforeManualSave } from "../../editor/editorPanels";
 
 const VIEW_TYPE = "markdown-wysiwyg-editor.openEditor";
 
@@ -123,6 +123,29 @@ suite("EditorPanels", () => {
     assert.strictEqual(panels.findActive(), undefined);
     assert.strictEqual(panels.findByUri(uri.toString()), undefined);
   });
+
+  test("保存前のflushは、WebViewの準備ができるまでは待たず、何も送らないこと", async () => {
+    const { panel, posted } = createPanel();
+    await new EditorPanels().add(uri, panel).flushBeforeSave();
+    assert.deepStrictEqual(posted, []);
+  });
+
+  test("準備ができた後の保存前のflushは、WebViewの応答を待つこと", async () => {
+    const { panel, posted } = createPanel();
+    const editorPanel = new EditorPanels().add(uri, panel);
+    editorPanel.markReady();
+    let completed = false;
+    const flushed = editorPanel.flushBeforeSave().then(() => {
+      completed = true;
+    });
+    assert.strictEqual(posted[0].type, "requestFlush");
+    await Promise.resolve();
+    assert.strictEqual(completed, false);
+
+    editorPanel.completeFlush((posted[0].payload as { requestId: string }).requestId);
+    await flushed;
+    assert.strictEqual(completed, true);
+  });
 });
 
 suite("package.jsonのコマンド", () => {
@@ -152,5 +175,62 @@ suite("package.jsonのコマンド", () => {
     for (const { command } of Object.values(manifest.contributes.menus).flat()) {
       assert.ok(declared.includes(command), command);
     }
+  });
+});
+
+suite("flushBeforeManualSave", () => {
+  const MANUAL = 1;
+  const AFTER_DELAY = 2;
+  const FOCUS_OUT = 3;
+
+  function willSave(reason: number) {
+    const waited: PromiseLike<unknown>[] = [];
+    const event = {
+      reason,
+      waitUntil: (thenable: PromiseLike<unknown>) => {
+        waited.push(thenable);
+      },
+    } as unknown as vscode.TextDocumentWillSaveEvent;
+    return { event, waited };
+  }
+
+  function createEditorPanel() {
+    const flushing = Promise.resolve();
+    let flushCount = 0;
+    const panel = {
+      flushBeforeSave: () => {
+        flushCount++;
+        return flushing;
+      },
+    };
+    return { panel, flushing, flushCount: () => flushCount };
+  }
+
+  test("メニューなどからの保存では、WebViewの未反映の編集を待ってから保存すること", () => {
+    const { event, waited } = willSave(MANUAL);
+    const { panel, flushing } = createEditorPanel();
+    flushBeforeManualSave(event, panel, false);
+    assert.deepStrictEqual(waited, [flushing]);
+  });
+
+  for (const [name, reason] of [
+    ["時間による自動保存", AFTER_DELAY],
+    ["フォーカスが外れたときの自動保存", FOCUS_OUT],
+  ] as const) {
+    test(`${name}では、入力の途中の内容を確定させないよう、待たないこと`, () => {
+      const { event, waited } = willSave(reason);
+      const { panel, flushCount } = createEditorPanel();
+      flushBeforeManualSave(event, panel, false);
+      assert.deepStrictEqual(waited, []);
+      assert.strictEqual(flushCount(), 0);
+    });
+  }
+
+  test("WebViewの保存操作（Ctrl+S）による保存では、待たないこと（送られた内容をすでに反映している）", () => {
+    const { event, waited } = willSave(MANUAL);
+    const { panel, flushCount } = createEditorPanel();
+    flushBeforeManualSave(event, panel, true);
+    assert.deepStrictEqual(waited, []);
+    assert.strictEqual(flushCount(), 0);
   });
 });
