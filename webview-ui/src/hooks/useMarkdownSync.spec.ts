@@ -90,7 +90,7 @@ describe("useMarkdownSync", () => {
     ])("baseline未設定時、%j は %j として save で送られること", (input, expected) => {
       const { result } = renderHook(() => useMarkdownSync());
       act(() => {
-        result.current.setMarkdown(input);
+        result.current.updateMarkdownFromExtension(input);
       });
 
       act(() => {
@@ -98,6 +98,20 @@ describe("useMarkdownSync", () => {
       });
 
       expect(vscode.postMessage).toHaveBeenCalledWith({ type: "save", payload: expected });
+    });
+
+    it("文書を受け取る前は、保存操作をしても何も送らないこと（空の内容で文書を上書きしない）", () => {
+      const { result } = renderHook(() => useMarkdownSync());
+      // 空の内容でエディタが作られただけで、拡張機能からはまだ文書が届いていない
+      act(() => {
+        result.current.handleBaselineLoaded("");
+      });
+
+      act(() => {
+        result.current.handleApply();
+      });
+
+      expect(vscode.postMessage).not.toHaveBeenCalled();
     });
 
     it("未編集行の正規化差分が保存されないこと", () => {
