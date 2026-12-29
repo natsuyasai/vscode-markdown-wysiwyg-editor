@@ -2,6 +2,14 @@ import { escapeHtml } from "./escapeHtml";
 import { getExtensionStyles } from "./extensionStyles";
 import { getThemeVariables, type ExportTheme } from "./themeColors";
 
+/**
+ * style要素の中に書くCSSで、要素を閉じる `</style` を無効にする。
+ * （CSSの中では `\/` は `/` と同じ意味のため、スタイルは変わらない）
+ */
+function escapeStyleText(css: string): string {
+  return css.replace(/<\/(?=style)/gi, "<\\/");
+}
+
 export function generateHtmlDocument(
   content: string,
   title: string,
@@ -9,7 +17,7 @@ export function generateHtmlDocument(
   customCss?: string
 ): string {
   const styles = getStyles(theme);
-  const customCssBlock = customCss ? `\n  <style>\n${customCss}\n  </style>` : "";
+  const customCssBlock = customCss ? `\n  <style>\n${escapeStyleText(customCss)}\n  </style>` : "";
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -49,7 +57,7 @@ function generateCssScopedHtml(
   customCss?: string
 ): string {
   const styles = getScopedStyles(theme);
-  const customCssBlock = customCss ? `\n  <style>\n${customCss}\n  </style>` : "";
+  const customCssBlock = customCss ? `\n  <style>\n${escapeStyleText(customCss)}\n  </style>` : "";
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -121,7 +129,9 @@ function generateShadowDomHtml(
   customCss?: string
 ): string {
   const styles = getShadowDomStyles(theme);
-  const customCssBlock = customCss ? `\n    <style>\n${customCss}\n    </style>` : "";
+  const customCssBlock = customCss
+    ? `\n    <style>\n${escapeStyleText(customCss)}\n    </style>`
+    : "";
 
   return `<!DOCTYPE html>
 <html lang="ja">
