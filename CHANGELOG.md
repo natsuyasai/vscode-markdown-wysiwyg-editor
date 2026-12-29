@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.1.9]
+
 ### 追加
 
 - 拡張子が `.markdown` のファイルも、「エディターを再度開く」や `workbench.editorAssociations` でWYSIWYGエディタを選べるように (#62)
