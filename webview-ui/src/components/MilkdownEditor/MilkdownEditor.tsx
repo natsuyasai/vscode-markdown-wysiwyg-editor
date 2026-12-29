@@ -37,7 +37,7 @@ import { FrontmatterEditor, type FrontmatterEditorHandle } from "../FrontmatterE
 import { OutlineSidebar } from "../OutlineSidebar";
 import { type AnchorRect, type TableSize, TableSizePicker } from "../TableSizePicker";
 import { configureHtml } from "./configureHtml";
-import { configureSerialization } from "./configureSerialization";
+import { configureSerialization, expectDocument } from "./configureSerialization";
 import {
   handlePlantUmlResult,
   renderMermaidPreview,
@@ -74,6 +74,7 @@ function applyExternalBody(body: string, caret: ExternalUpdateOptions["caret"]) 
   return (ctx: Ctx): void => {
     const view = ctx.get(editorViewCtx);
     // パーサーは解析できないとき文書を返さないことがある
+    expectDocument(ctx, body);
     const next = ctx.get(parserCtx)(body) as Node | undefined;
     if (!next) {
       return;
@@ -326,7 +327,7 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
     let unregisterCommitter: (() => void) | undefined;
 
     const initializeEditor = async () => {
-      configureSerialization(crepe.editor);
+      configureSerialization(crepe.editor, initialSplit.body);
       crepe.editor.use(tableCellClickPlugin).use(selectionSyncPlugin).use(docChangePlugin);
       configureHtml(crepe.editor, () => baseUriRef.current);
       // 編集の履歴はVS Codeの文書に一本化する（両方が処理すると二重に戻る）
@@ -344,6 +345,9 @@ export const MilkdownEditor: FC<MilkdownEditorProps> = ({
           const latest = splitForEditor(latestValue);
           replaceFrontmatter(latest.prefix);
           if (latest.body !== initialSplit.body) {
+            crepe.editor.action((ctx) => {
+              expectDocument(ctx, latest.body);
+            });
             crepe.editor.action(replaceAll(latest.body, true));
           }
           lastKnownBodyRef.current = latest.body;

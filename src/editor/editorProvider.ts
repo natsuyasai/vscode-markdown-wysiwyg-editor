@@ -28,7 +28,7 @@ import {
 import { anchorReveal } from "./anchorReveal";
 import { getCustomCssBaseDir, reportCustomCssErrorsOnce } from "./customCssWarnings";
 import { registerEditorCommands } from "./editorCommands";
-import { EditorPanels } from "./editorPanels";
+import { EditorPanels, flushBeforeManualSave } from "./editorPanels";
 import { EDITOR_VIEW_TYPE } from "./openLocalFile";
 import { WebviewDocumentSync } from "./webviewDocumentSync";
 import { buildWebviewHtml } from "./webviewHtml";
@@ -236,6 +236,13 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       updateWebview(toUpdateReason(e.reason));
     });
 
+    // VS Code側からの保存（メニューの「保存」など）の前に、WebViewの未反映の編集を反映させる
+    const willSaveSubscription = vscode.workspace.onWillSaveTextDocument((e) => {
+      if (e.document.uri.toString() === document.uri.toString()) {
+        flushBeforeManualSave(e, editorPanel, documentSync.isSaving);
+      }
+    });
+
     // Receive message from the webview.
     // メッセージは届いた順に1つずつ処理する（反映の途中で保存やエクスポートが割り込まないようにする）
     let messageQueue: Promise<void> = Promise.resolve();
@@ -260,6 +267,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
                 editorPanel.completeFlush(requestId);
               },
               onInitialized: () => {
+                editorPanel.markReady();
                 anchorReveal.ready(document.uri.toString(), (anchor) => {
                   void webviewPanel.webview.postMessage({
                     type: "revealAnchor",
@@ -312,6 +320,7 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       anchorReveal.close(document.uri.toString());
       themeChangeSubscription.dispose();
       changeDocumentSubscription.dispose();
+      willSaveSubscription.dispose();
       webviewReceiveMessageSubscription.dispose();
       configChangeSubscription.dispose();
       for (const watcher of cssWatchers) {

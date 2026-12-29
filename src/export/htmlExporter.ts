@@ -9,6 +9,7 @@ import { createHeadingIdAssigner, prefixHeadingLinks, type HeadingToken } from "
 import { maskInlineMath, mathExtensions, renderDisplayMath } from "./mathExtension";
 import { embedImagesInHtml, resolveImageDataUri } from "./imageEmbedder";
 import { generateHtmlDocument, generateScopedHtmlDocument } from "./htmlTemplate";
+import { sanitizeExportHtml } from "./sanitizeExportHtml";
 
 /** 数式として出力するコードブロックの言語（閲覧モードと同じ） */
 const MATH_LANGUAGES: ReadonlySet<string> = new Set(["math", "latex"]);
@@ -144,7 +145,8 @@ function renderExportBody(markdown: string, basePath: string, options: ExportOpt
     plantUmlImages,
     idPrefix
   );
-  return embedImages ? embedImagesInHtml(html, basePath) : html;
+  // 文書に書かれたHTMLから、スクリプトを実行するものを取り除く
+  return sanitizeExportHtml(embedImages ? embedImagesInHtml(html, basePath) : html);
 }
 
 export function exportToHtml(

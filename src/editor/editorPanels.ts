@@ -6,9 +6,38 @@ import type { RequestExportMessage, RequestFlushMessage } from "../message/messa
 /** WebViewの応答を待つ上限（ms）。読み込み中などで応答がないときに、操作を止めないため */
 const FLUSH_TIMEOUT_MS = 1500;
 
+/**
+ * 保存の前に、WebViewの応答を待つ上限（ms）。
+ * VS Codeが保存の前処理に許す時間（既定で1.5秒ほど）より短くする
+ */
+const SAVE_FLUSH_TIMEOUT_MS = 1000;
+
+/** vscode.TextDocumentSaveReason.Manual（このファイルは vscode を実行時に読み込まないため、値で持つ） */
+const MANUAL_SAVE_REASON = 1;
+
+/**
+ * VS Code側からの保存（メニューの「保存」・「すべて保存」・閉じるときの「保存」）の前に、
+ * WebViewの未反映の編集を文書へ反映させる。
+ *
+ * WebViewは編集を少し遅らせて送るため、待たないと直前の編集が保存に含まれず、保存の直後に未保存へ戻る。
+ * - 自動保存では待たない（入力欄で確定していない内容を、利用者の操作なしに確定させないため）
+ * - WebViewの保存操作による保存では待たない（保存の処理が、応答の処理を止めているため）
+ */
+export function flushBeforeManualSave(
+  event: Pick<vscode.TextDocumentWillSaveEvent, "reason" | "waitUntil">,
+  panel: Pick<EditorPanel, "flushBeforeSave">,
+  isOwnSave: boolean
+): void {
+  if ((event.reason as number) === MANUAL_SAVE_REASON && !isOwnSave) {
+    event.waitUntil(panel.flushBeforeSave());
+  }
+}
+
 /** 開いているWYSIWYGエディタのパネル */
 export class EditorPanel {
   private readonly pendingFlushes = new Map<string, () => void>();
+  /** WebViewが文書を受け取り、要求に応答できるようになったか */
+  private ready = false;
 
   constructor(
     readonly uri: vscode.Uri,
@@ -28,13 +57,24 @@ export class EditorPanel {
     } satisfies RequestExportMessage);
   }
 
+  /** WebViewが文書を受け取った（これ以降、編集が起こりうる） */
+  markReady(): void {
+    this.ready = true;
+  }
+
+  /** 保存の前に、WebViewの未反映の編集が TextDocument に反映されるのを待つ */
+  flushBeforeSave(): Promise<void> {
+    // 文書を受け取る前のWebViewには編集がなく、応答もできない
+    return this.ready ? this.flush(SAVE_FLUSH_TIMEOUT_MS) : Promise.resolve();
+  }
+
   /** WebViewの未反映の編集が TextDocument に反映されるのを待つ */
-  flush(): Promise<void> {
+  flush(timeoutMs = FLUSH_TIMEOUT_MS): Promise<void> {
     const requestId = randomUUID();
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.completeFlush(requestId);
-      }, FLUSH_TIMEOUT_MS);
+      }, timeoutMs);
       this.pendingFlushes.set(requestId, () => {
         clearTimeout(timer);
         resolve();

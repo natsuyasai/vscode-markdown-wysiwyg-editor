@@ -100,9 +100,8 @@ describe("書き出しの不要なエスケープ", () => {
 
   it("見出しと表のセルでも外す", () => {
     const original = "# a_b\n\n| a_b | c\\|d |\n| --- | --- |\n| R&D | x |\n";
-    expect(roundtrip(crepe, original)).toBe(
-      "# a_b\n\n| a_b | c\\|d |\n| --- | ---- |\n| R&D | x    |\n"
-    );
+    // 桁を揃えていない表は、桁を揃えずに書き出す
+    expect(roundtrip(crepe, original)).toBe(original);
   });
 
   it("文書に参照の定義がある [label] は、エスケープを残す", () => {

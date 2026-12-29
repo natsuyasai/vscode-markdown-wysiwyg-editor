@@ -296,3 +296,47 @@ Given(
     harness(this).config.port = port;
   }
 );
+
+Given(
+  "PlantUMLサーバーのポートは、起動したプロセスが終了するまで使用中になる",
+  function (this: PlantUmlServerWorld) {
+    harness(this).portBusyWhileProcessAlive = true;
+  }
+);
+
+When(
+  "PlantUMLのサンプル図の描画を要求し、プロセスの起動直後にPlantUMLサーバーを停止する",
+  async function (this: PlantUmlServerWorld) {
+    await harness(this).renderAndStopDuringStartup();
+  }
+);
+
+Then("PlantUMLサーバーは起動していない", function (this: PlantUmlServerWorld) {
+  assert.strictEqual(harness(this).isServerRunning, false);
+});
+
+Then(
+  "PlantUMLサーバーのプロセスは、設定とは別のポートで起動されている",
+  function (this: PlantUmlServerWorld) {
+    const state = harness(this);
+    const port = state.launchedPort();
+    assert.ok(Number.isInteger(port) && port > 0, `起動引数のポートが不正です: ${String(port)}`);
+    assert.notStrictEqual(port, state.config.port);
+  }
+);
+
+Then(
+  "PlantUMLの描画は、起動したサーバーのポートへ要求されている",
+  function (this: PlantUmlServerWorld) {
+    const state = harness(this);
+    const url = state.requestedUrls.at(-1) ?? "";
+    assert.ok(
+      url.startsWith(`http://localhost:${String(state.launchedPort())}/`),
+      `要求先が起動したサーバーではありません: ${url}`
+    );
+  }
+);
+
+Then("PlantUMLの設定エラーの通知は表示されていない", function (this: PlantUmlServerWorld) {
+  assert.deepStrictEqual(harness(this).notifications, []);
+});

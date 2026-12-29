@@ -93,7 +93,7 @@ export default function App() {
   });
 
   // 元に戻す・やり直し
-  useHistoryKeys();
+  useHistoryKeys(readonly);
 
   // 読み取り専用の間は、画像などの貼り付けとドロップを無効にする
   // 編集モードではCrepeのImageBlock.onUploadが画像処理を担当する

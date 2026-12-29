@@ -1,12 +1,14 @@
-import type { Emphasis, Link, List, ListItem, Strong } from "mdast";
+import type { Emphasis, Link, List, ListItem, Strong, Table } from "mdast";
 import type { Handle, State } from "mdast-util-to-markdown";
 import type {
   Annotated,
   LinkNotation,
   ListItemNotation,
   OrderedListNotation,
+  TableNotation,
 } from "./annotateNotation";
 import { DEFAULT_MARKERS } from "./annotateNotation";
+import type { ReferenceLinks } from "./referenceLinks";
 
 const BULLETS = ["-", "*", "+"];
 const ORDERED_DELIMITERS = [".", ")"];
@@ -163,6 +165,34 @@ function keepResourceLink(base: Handle): Handle {
   };
 }
 
+/** 区切り行のセルを、配置の指定（`:`）を残して最短にする */
+function shortestDelimiter(cell: string): string {
+  const left = cell.startsWith(":");
+  const right = cell.endsWith(":");
+  if (left && right) {
+    return ":-:";
+  }
+  return left ? ":--" : right ? "--:" : "---";
+}
+
+/** 桁揃えのために足された空白を取り除いた、表の1行。セルの中の `|` は `\|` と書かれているため、区切りと区別できる */
+function unpadTableRow(row: string, index: number): string {
+  const cells = row
+    .split(/(?<!\\)\|/)
+    .slice(1, -1)
+    .map((cell) => cell.trim());
+  // 2行目は、見出しと本体の区切り行
+  return `| ${(index === 1 ? cells.map(shortestDelimiter) : cells).join(" | ")} |`;
+}
+
+/** 桁を揃えていない表は、桁を揃えずに書き出す（1つのセルの編集で、表全体が書き換わらないようにする） */
+function keepTablePadding(base: Handle): Handle {
+  return (node: Annotated<Table, TableNotation>, parent, state, info) => {
+    const value = base(node, parent, state, info);
+    return node.padded === false ? value.split("\n").map(unpadTableRow).join("\n") : value;
+  };
+}
+
 /**
  * `after: undefined` の条件を、条件なしに直す
  *
@@ -176,16 +206,27 @@ function dropUndefinedConditions(state: State): void {
   });
 }
 
+/** 参照として書かれていたリンクは、定義と同じ宛先のままなら、参照の形で書き出す */
+function keepReferenceLink(base: Handle, references: ReferenceLinks): Handle {
+  return (node: Annotated<Link, LinkNotation>, parent, state, info) => {
+    const reference = references.toReference(node);
+    return reference
+      ? state.handle(reference, parent, state, info)
+      : base(node, parent, state, info);
+  };
+}
+
 /** 登録済みのハンドラを、元の記法を保つものに置き換える */
-export function keepNotation(state: State): void {
+export function keepNotation(state: State, references: ReferenceLinks): void {
   dropUndefinedConditions(state);
   const wrappers: Record<string, (base: Handle) => Handle> = {
-    link: keepResourceLink,
+    link: (base) => keepReferenceLink(keepResourceLink(base), references),
     list: keepListNotation,
     listItem: keepListItemPadding,
     emphasis: (base) => keepAttentionWorking(avoidIntrawordUnderscore(base), 1),
     strong: (base) => keepAttentionWorking(avoidIntrawordUnderscore(base), 2),
     delete: (base) => keepAttentionWorking(base, 2),
+    table: keepTablePadding,
   };
   const handlers = state.handlers as Record<string, Handle>;
   for (const [type, wrap] of Object.entries(wrappers)) {

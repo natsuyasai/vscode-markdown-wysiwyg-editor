@@ -100,6 +100,21 @@ describe("useHistoryKeys", () => {
     press(EDITOR, { key: "z", ctrlKey: true });
     expect(sent).toEqual([]);
   });
+
+  it.each([
+    ["Ctrl+Z", { key: "z", ctrlKey: true }],
+    ["Ctrl+Y", { key: "y", ctrlKey: true }],
+  ])(
+    "閲覧モードの%sは、拡張機能へ送らず、VS Codeにも渡さないこと（見えないまま文書が戻らない）",
+    (_label, init) => {
+      renderHook(() => useHistoryKeys(true));
+      const result = press(`<div class="markdown-viewer"><p data-target>本文</p></div>`, init);
+
+      expect(sent).toEqual([]);
+      expect(result.event.defaultPrevented).toBe(true);
+      expect(result.forwardedToVsCode).toBe(false);
+    }
+  );
 });
 
 describe("元に戻す・やり直しの要求", () => {
