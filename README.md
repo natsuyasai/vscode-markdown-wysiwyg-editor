@@ -22,6 +22,7 @@ Milkdown（Crepe）を使用したリッチなMarkdownエディタで、従来�
   - HTML
   - ブログ用HTML（`markdownWysiwygEditor.blogExport.useShadowDom` でShadow DOMによるスタイル分離を選べます）
   - PDF（印刷用のHTMLをブラウザで開き、ブラウザの印刷機能でPDFとして保存します）
+  - どの形式でも、文書に書いたHTMLのうちスクリプトを実行するもの（`<script>`、`onclick` などのイベント属性、`javascript:` のリンク、`<object>` など）は出力から取り除きます。`<iframe>` による外部ページの埋め込み、`class`、`style` は残ります
 - **カスタムCSS**: `markdownWysiwygEditor.customCssPaths` で指定したCSSを、エディタ、プレビュー、HTML/PDFエクスポートに適用します
 - **キーボードショートカット**: Ctrl+S（macOSではCmd+S）で保存、Undo、Redoなどの基本操作
 - **画像サポート**:
