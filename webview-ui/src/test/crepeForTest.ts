@@ -4,7 +4,10 @@ import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { replaceAll } from "@milkdown/utils";
 import { vi } from "vitest";
-import { configureSerialization } from "@/components/MilkdownEditor/configureSerialization";
+import {
+  configureSerialization,
+  expectDocument,
+} from "@/components/MilkdownEditor/configureSerialization";
 import { cleanupMarkdown } from "@/utilities/markdownCleanup";
 import { mergeUserEdits } from "@/utilities/threeWayMerge";
 
@@ -25,6 +28,9 @@ export async function createCrepeForTest(configure?: (editor: Editor) => void): 
 }
 
 export function load(crepe: Crepe, markdown: string): void {
+  crepe.editor.action((ctx) => {
+    expectDocument(ctx, markdown);
+  });
   crepe.editor.action(replaceAll(markdown, true));
 }
 

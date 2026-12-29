@@ -28,8 +28,15 @@ export interface ListItemNotation {
 }
 
 export interface LinkNotation {
-  /** 文字とURLが同じリンクの書き方。bareは囲みなし、resourceは `[]()`、nullは `<>` または指定なし */
-  form: "bare" | "resource" | null;
+  /**
+   * リンクの書き方。bareは囲みなしのURL、resourceは `[]()`、referenceは参照（`[文字][ラベル]` など）、
+   * nullは `<>` または指定なし
+   */
+  form: "bare" | "resource" | "reference" | null;
+  /** 参照のラベル（formがreferenceのとき） */
+  label: string | null;
+  /** 参照の形。fullは `[文字][ラベル]`、collapsedは `[ラベル][]`、shortcutは `[ラベル]` */
+  referenceType: "full" | "collapsed" | "shortcut" | null;
 }
 
 export interface TableNotation {

@@ -7,7 +7,7 @@ describe("表の桁揃えの保持", () => {
   let crepe: Crepe;
 
   beforeAll(async () => {
-    crepe = await createCrepeForTest(configureHtml);
+    crepe = await createCrepeForTest((editor) => configureHtml(editor, () => ""));
   });
 
   afterAll(async () => {

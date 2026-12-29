@@ -8,6 +8,7 @@ import type {
   TableNotation,
 } from "./annotateNotation";
 import { DEFAULT_MARKERS } from "./annotateNotation";
+import type { ReferenceLinks } from "./referenceLinks";
 
 const BULLETS = ["-", "*", "+"];
 const ORDERED_DELIMITERS = [".", ")"];
@@ -205,11 +206,21 @@ function dropUndefinedConditions(state: State): void {
   });
 }
 
+/** 参照として書かれていたリンクは、定義と同じ宛先のままなら、参照の形で書き出す */
+function keepReferenceLink(base: Handle, references: ReferenceLinks): Handle {
+  return (node: Annotated<Link, LinkNotation>, parent, state, info) => {
+    const reference = references.toReference(node);
+    return reference
+      ? state.handle(reference, parent, state, info)
+      : base(node, parent, state, info);
+  };
+}
+
 /** 登録済みのハンドラを、元の記法を保つものに置き換える */
-export function keepNotation(state: State): void {
+export function keepNotation(state: State, references: ReferenceLinks): void {
   dropUndefinedConditions(state);
   const wrappers: Record<string, (base: Handle) => Handle> = {
-    link: keepResourceLink,
+    link: (base) => keepReferenceLink(keepResourceLink(base), references),
     list: keepListNotation,
     listItem: keepListItemPadding,
     emphasis: (base) => keepAttentionWorking(avoidIntrawordUnderscore(base), 1),

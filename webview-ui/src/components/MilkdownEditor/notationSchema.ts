@@ -149,6 +149,6 @@ export function extendSchemasWithNotation(ctx: Ctx): void {
     increment: INCREMENT,
   });
   extend(extendListItemSchemaForTask.key, extendNode, { padding: PADDING });
-  extend(linkHrefSchema.key, extendMark, { form: FORM });
+  extend(linkHrefSchema.key, extendMark, { form: FORM, label: FORM, referenceType: FORM });
   extend(tableSchema.key, extendNode, { padded: PADDED });
 }

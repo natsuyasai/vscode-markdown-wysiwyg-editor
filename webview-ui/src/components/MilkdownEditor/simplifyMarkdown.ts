@@ -107,6 +107,14 @@ function writtenLinks(tree: Root): Link[] {
   return collectLinks(tree).filter((link) => link.position);
 }
 
+/** リンクとして書かれているもの（通常のリンクと、定義を指す参照）を、文書の順に集める */
+function writtenLinksAndReferences(node: Nodes): Nodes[] {
+  if ((node.type === "link" && node.position) || node.type === "linkReference") {
+    return [node];
+  }
+  return "children" in node ? node.children.flatMap(writtenLinksAndReferences) : [];
+}
+
 function isSameTree(before: Root, after: Root): boolean {
   return fingerprint(before, () => false) === fingerprint(after, () => false);
 }
@@ -238,7 +246,8 @@ export class MarkdownSimplifier {
     if (!links.some((link) => link.form === "bare")) {
       return [];
     }
-    const written = writtenLinks(this.#parse(wrapped));
+    // 参照として書き出したリンクは、読み直すと参照になる
+    const written = writtenLinksAndReferences(this.#parse(wrapped));
     if (written.length !== links.length) {
       return [];
     }
