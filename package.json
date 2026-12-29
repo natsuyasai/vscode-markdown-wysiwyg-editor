@@ -185,7 +185,7 @@
         "markdownWysiwygEditor.plantumlServerPort": {
           "type": "number",
           "default": 8888,
-          "description": "ローカルのPlantUMLサーバーのポート番号を指定します。"
+          "description": "ローカルのPlantUMLサーバーのポート番号を指定します。指定したポートが使用中のときは、空いている別のポートで起動します。"
         },
         "markdownWysiwygEditor.theme": {
           "type": "string",

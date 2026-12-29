@@ -22,6 +22,10 @@ export const FAKE_HOME_DIR = path.resolve("/home/plantuml-tester");
 export class FakePlantUmlProcess extends EventEmitter implements PlantUmlProcess {
   readonly stderr = new PassThrough();
   killed = false;
+  /** 終了した（ポートを手放した）か */
+  closed = false;
+  /** kill されてから終了するまでの時間（ミリ秒）。0なら直後に終了する */
+  closeDelayMs = 0;
 
   constructor(
     readonly command: string,
@@ -33,7 +37,15 @@ export class FakePlantUmlProcess extends EventEmitter implements PlantUmlProcess
   kill(): boolean {
     if (!this.killed) {
       this.killed = true;
-      setImmediate(() => this.emit("close", null));
+      const close = (): void => {
+        this.closed = true;
+        this.emit("close", null);
+      };
+      if (this.closeDelayMs > 0) {
+        setTimeout(close, this.closeDelayMs);
+      } else {
+        setImmediate(close);
+      }
     }
     return true;
   }
@@ -43,7 +55,10 @@ export class FakePlantUmlProcess extends EventEmitter implements PlantUmlProcess
     if (stderr) {
       this.stderr.write(stderr);
     }
-    setImmediate(() => this.emit("close", code));
+    setImmediate(() => {
+      this.closed = true;
+      this.emit("close", code);
+    });
   }
 }
 
@@ -64,6 +79,8 @@ export class PlantUmlServerHarness {
   useRealHttpRequest = false;
   /** trueのときは差し替えずに実際のポート確認を使う */
   useRealPortCheck = false;
+  /** trueのときは、起動したプロセスが終了するまで、ポートを使用中として扱う */
+  portBusyWhileProcessAlive = false;
   spawnBehavior: SpawnBehavior = { kind: "normal" };
   startupTimeoutMs = 200;
   readonly processes: FakePlantUmlProcess[] = [];
@@ -87,6 +104,9 @@ export class PlantUmlServerHarness {
       homedir: () => FAKE_HOME_DIR,
       spawn: (command, args) => {
         const fakeProcess = new FakePlantUmlProcess(command, args);
+        if (this.portBusyWhileProcessAlive) {
+          fakeProcess.closeDelayMs = 30;
+        }
         this.processes.push(fakeProcess);
         const behavior = this.spawnBehavior;
         if (behavior.kind === "exit") {
@@ -94,7 +114,12 @@ export class PlantUmlServerHarness {
         }
         return fakeProcess;
       },
-      isPortAvailable: this.useRealPortCheck ? undefined : () => Promise.resolve(true),
+      isPortAvailable: this.useRealPortCheck
+        ? undefined
+        : () =>
+            Promise.resolve(
+              !this.portBusyWhileProcessAlive || this.processes.every((process) => process.closed)
+            ),
       readinessProbe: () => Promise.resolve(this.ready),
       request: this.useRealHttpRequest
         ? undefined
@@ -120,6 +145,38 @@ export class PlantUmlServerHarness {
 
   async render(code: string = SAMPLE_PLANTUML_CODE): Promise<void> {
     this.result = await this.getServer().render(code);
+  }
+
+  /** 描画を要求し、プロセスが起動した直後（準備完了を待っている間）にサーバーを停止する */
+  async renderAndStopDuringStartup(): Promise<void> {
+    const server = this.getServer();
+    const rendering = server.render(SAMPLE_PLANTUML_CODE);
+    while (this.processes.length === 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    server.stop();
+    // 停止しても起動待ちの上限まで待ち続ける場合は、失敗にする
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("停止したあとも、PlantUMLサーバーの起動待ちが終わりません"));
+      }, 2_000);
+    });
+    try {
+      this.result = await Promise.race([rendering, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  get isServerRunning(): boolean {
+    return this.getServer().isRunning;
+  }
+
+  /** プロセスの起動引数に指定されたポート */
+  launchedPort(): number {
+    const argument = this.lastProcess().args.find((arg) => arg.startsWith("-picoweb:"));
+    return Number(argument?.slice("-picoweb:".length));
   }
 
   lastProcess(): FakePlantUmlProcess {
