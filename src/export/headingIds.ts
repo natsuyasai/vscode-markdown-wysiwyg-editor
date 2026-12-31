@@ -61,7 +61,7 @@ function plainText(tokens: Token[]): string {
  * IDにできる文字がない見出しにはIDを付けない。
  */
 export function createHeadingIdAssigner(prefix: string) {
-  const counts = new Map<string, number>();
+  const usedIds = new Set<string>();
   const assignedIds = new Set<string>();
   const assign = (heading: HeadingToken): void => {
     const text = plainText(heading.tokens).trim();
@@ -69,9 +69,12 @@ export function createHeadingIdAssigner(prefix: string) {
       return;
     }
     const baseId = generateHeadingId(text);
-    const count = counts.get(baseId) ?? 0;
-    counts.set(baseId, count + 1);
-    const id = count > 0 ? `${baseId}-${String(count)}` : baseId;
+    // 「A」「A」「A 1」のように、連番を付けたIDがほかの見出しと重なることがあるため、空いている番号を探す
+    let id = baseId;
+    for (let number = 1; usedIds.has(id); number++) {
+      id = `${baseId}-${String(number)}`;
+    }
+    usedIds.add(id);
     if (id !== "") {
       assignedIds.add(id);
       heading.id = `${prefix}${id}`;

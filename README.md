@@ -188,6 +188,8 @@ webview-ui（Vitest）では次のテストプロジェクトを構成してい�
 - `openFile`: リンク先ファイルを開く
 - `exportHtml` / `exportBlogHtml` / `exportPdf`: エクスポート
 
+編集（`update` / `save`）と更新（`update`）には通し番号を付け、行き違ったときは編集した部分だけを取り込みます。PlantUMLの描画とエクスポートは、編集の反映と保存を待たせないように別の順番待ちで処理します。これらの動作は `formal/` のQuintとAlloyのモデルで検証しています（[使い方](formal/README.md)）。
+
 WebViewから受け取るメッセージは、拡張機能側で実行時に形式を検証します。不正な形式のメッセージは無視されます。
 
 ### 主要コンポーネント

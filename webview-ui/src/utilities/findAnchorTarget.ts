@@ -1,20 +1,17 @@
-import { generateHeadingId } from "./extractHeadings";
+import { createHeadingIdGenerator } from "./extractHeadings";
 import { isInHtmlPreview } from "./headingElements";
 
 const HEADINGS = "h1, h2, h3, h4, h5, h6";
 
 /** アウトラインと同じ規則・連番のIDを持つ見出しを探す */
 function findByOutlineId(headings: readonly Element[], id: string): Element | undefined {
-  const counts = new Map<string, number>();
+  const nextId = createHeadingIdGenerator();
   return headings.find((heading) => {
     const text = (heading.textContent ?? "").trim();
     if (text === "" || isInHtmlPreview(heading)) {
       return false;
     }
-    const baseId = generateHeadingId(text);
-    const count = counts.get(baseId) ?? 0;
-    counts.set(baseId, count + 1);
-    return (count > 0 ? `${baseId}-${String(count)}` : baseId) === id;
+    return nextId(text) === id;
   });
 }
 

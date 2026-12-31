@@ -12,7 +12,8 @@
   "include": [
     "./src/**/*",
     "./scss-modules.d.ts",
-    "../src/message/**/*"
+    "../src/message/**/*",
+    "../src/util/mergeExternalChange.ts"
   ],
   "exclude": [
     "src/**/*.spec.ts",

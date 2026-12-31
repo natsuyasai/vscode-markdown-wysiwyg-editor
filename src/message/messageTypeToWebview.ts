@@ -20,11 +20,22 @@ export interface Message {
   payload?: unknown;
 }
 
+/** 送った時点の文書の状態。編集と更新が行き違ったことを、互いに見分けるために使う */
+export interface DocumentState {
+  /** WebViewへ送った更新の通し番号 */
+  revision: number;
+  /** この内容に反映済みの、WebViewの編集の番号（EditOrigin の sequence）。まだなければ0 */
+  acknowledged: number;
+}
+
 export interface UpdateMessage extends Message {
   type: "update";
   payload: string;
   /** 元に戻す・やり直しによる変更の場合に付ける（WebViewがカーソルを変更箇所へ移すため） */
   reason?: "undo" | "redo";
+  state?: DocumentState;
+  /** 行き違った編集と外部の変更が、同じ箇所で競合したか（編集を優先して取り込んである） */
+  conflict?: boolean;
 }
 
 export interface UpdateTheameMessage extends Message {

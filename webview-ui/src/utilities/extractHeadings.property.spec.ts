@@ -137,19 +137,33 @@ describe("extractHeadings のプロパティ", () => {
     );
   });
 
-  it("IDはテキストから作られ、同じテキストの2件目以降だけに連番が付く", () => {
+  it("IDはテキストから作られ、文書の中で重ならない", () => {
     fc.assert(
       fc.property(documentArb, (blocks) => {
         const markdown = blocks.map((block) => block.source).join("\n\n");
-        const seen = new Map<string, number>();
-        for (const heading of extractHeadings(markdown)) {
-          const base = generateHeadingId(heading.text);
-          const count = seen.get(base) ?? 0;
-          expect(heading.id).toBe(count > 0 ? `${base}-${count}` : base);
-          seen.set(base, count + 1);
+        const headings = extractHeadings(markdown);
+        for (const { id, text } of headings) {
+          const base = generateHeadingId(text);
+          expect(id === base || (/^-\d+$/.test(id.slice(base.length)) && id.startsWith(base))).toBe(
+            true
+          );
         }
+        expect(new Set(headings.map(({ id }) => id)).size).toBe(headings.length);
       }),
       { numRuns: 200 }
+    );
+  });
+
+  it("「A」「A 1」のように、連番と同じ形の見出しが混ざってもIDが重ならない", () => {
+    const heading = fc.constantFrom("A", "A 1", "A 2", "A 1 1", "B");
+    fc.assert(
+      fc.property(fc.array(heading, { maxLength: 12 }), (texts) => {
+        const ids = extractHeadings(texts.map((text) => `# ${text}`).join("\n\n")).map(
+          ({ id }) => id
+        );
+        expect(new Set(ids).size).toBe(texts.length);
+      }),
+      { numRuns: 300 }
     );
   });
 });
