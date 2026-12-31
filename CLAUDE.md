@@ -21,6 +21,9 @@ VSCode用のMarkdown WYSIWYGエディタ拡張機能。VSCode拡張機能（`src
 - WebView → Extensionの `update` はTextDocumentへの反映だけで、保存はしない。`save` は反映してから保存する。
 - WebViewから受け取るメッセージは `src/message/validateWebviewMessage.ts` が実行時に検証する。メッセージ種別を追加したり、payloadの必須項目を変えたりしたら、検証関数も更新すること。
 
+- WebViewの編集（`origin`）と拡張機能からの更新（`state`）には番号を付け、行き違いは `src/editor/documentRevisions.ts` が取り込む。
+- `formal/` に、同期・メッセージの順番・PlantUMLサーバーなどのQuint / Alloyのモデルがある。対応する動作を変えるときは、モデルも合わせて `formal/verify.sh` で検証する（通常のチェックとCIには含めない）。
+
 ## テスト
 
 - webview-uiはVitestの4プロジェクト（`unit` / `storybook` / `gherkin` / `gherkin-browser`）で構成する。`pnpm run test:unit` と `test:story` だけではGherkinが実行されないため、全体の確認には `pnpm test` を使う。
