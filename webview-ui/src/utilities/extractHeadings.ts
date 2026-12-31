@@ -22,6 +22,25 @@ export function generateHeadingId(text: string): string {
   );
 }
 
+/**
+ * 見出しのテキストからIDを決める関数を作る。文書順に呼ぶこと。
+ * 同じIDになる見出しには連番を付ける。「A」「A」「A 1」のように、連番を付けたIDが
+ * ほかの見出しと重なることがあるため、空いている番号を探す。
+ * 拡張機能側の createHeadingIdAssigner（src/export/headingIds.ts）と同じ規則にする。
+ */
+export function createHeadingIdGenerator(): (text: string) => string {
+  const usedIds = new Set<string>();
+  return (text) => {
+    const baseId = generateHeadingId(text);
+    let id = baseId;
+    for (let number = 1; usedIds.has(id); number++) {
+      id = `${baseId}-${number}`;
+    }
+    usedIds.add(id);
+    return id;
+  };
+}
+
 // アウトライン・Readonly表示・編集モードで同じ解釈になるよう、CommonMark + GFM + 数式のパーサを使う
 const markdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkPandocMath);
 
@@ -55,18 +74,14 @@ export function collectOutlineHeadings(tree: Root): OutlineHeading[] {
   const nodes: Heading[] = [];
   collectHeadingNodes(tree.children, nodes);
 
-  const idCounts = new Map<string, number>();
+  const nextId = createHeadingIdGenerator();
   const outline: OutlineHeading[] = [];
   for (const node of nodes) {
     const text = headingText(node);
     if (text === "") {
       continue;
     }
-    const baseId = generateHeadingId(text);
-    const count = idCounts.get(baseId) ?? 0;
-    const id = count > 0 ? `${baseId}-${count}` : baseId;
-    idCounts.set(baseId, count + 1);
-    outline.push({ node, item: { level: node.depth, text, id } });
+    outline.push({ node, item: { level: node.depth, text, id: nextId(text) } });
   }
   return outline;
 }
