@@ -81,6 +81,8 @@ export class PlantUmlServerHarness {
   useRealPortCheck = false;
   /** trueのときは、起動したプロセスが終了するまで、ポートを使用中として扱う */
   portBusyWhileProcessAlive = false;
+  /** trueのときは応答を返さず、サーバーのプロセスが止められたら通信エラーにする */
+  holdResponses = false;
   spawnBehavior: SpawnBehavior = { kind: "normal" };
   startupTimeoutMs = 200;
   readonly processes: FakePlantUmlProcess[] = [];
@@ -125,7 +127,9 @@ export class PlantUmlServerHarness {
         ? undefined
         : (url) => {
             this.requestedUrls.push(url);
-            return Promise.resolve(this.response);
+            return this.holdResponses
+              ? this.respondUntilKilled(this.lastProcess())
+              : Promise.resolve(this.response);
           },
       startupTimeoutMs: this.startupTimeoutMs,
       readinessIntervalMs: 10,
@@ -167,6 +171,35 @@ export class PlantUmlServerHarness {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private respondUntilKilled(target: FakePlantUmlProcess): Promise<PlantUmlHttpResponse> {
+    return new Promise((_resolve, reject) => {
+      target.once("close", () => {
+        reject(new Error("socket hang up"));
+      });
+    });
+  }
+
+  /** 描画の応答を待っている間に、設定を変えて別の描画を要求する */
+  async renderWhileReconfiguring(jarPath: string): Promise<void> {
+    const server = this.getServer();
+    this.holdResponses = true;
+    const first = server.render(SAMPLE_PLANTUML_CODE);
+    while (this.requestedUrls.length === 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    this.holdResponses = false;
+    this.config.jarPath = jarPath;
+    this.concurrentResults = await Promise.all([first, server.render(SAMPLE_PLANTUML_CODE)]);
+  }
+
+  /** 設定の変更後の描画が、前のプロセスの終了を待っている間に、終了処理をする */
+  async renderAndDisposeWhileClosing(): Promise<void> {
+    const server = this.getServer();
+    const rendering = server.render(SAMPLE_PLANTUML_CODE);
+    server.dispose();
+    this.result = await rendering;
   }
 
   get isServerRunning(): boolean {

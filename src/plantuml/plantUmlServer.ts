@@ -191,6 +191,8 @@ function delay(ms: number): Promise<void> {
 interface RunningServer {
   process: PlantUmlProcess;
   config: PlantUmlServerConfig;
+  /** stop() で止めたか */
+  stopped: boolean;
   /** 実際に待ち受けているポート（設定のポートが使用中のときは、別のポートになる） */
   port: number;
 }
@@ -209,6 +211,8 @@ export class PlantUmlServer {
   private startingProcess: PlantUmlProcess | null = null;
   /** stop() のたびに増やす。起動の途中で停止されたことを知るために使う */
   private stopCount = 0;
+  /** ウィンドウを閉じる処理が済み、起動してはいけないか */
+  private disposed = false;
   /** 停止したプロセスが終了する（ポートを手放す）のを待つ */
   private closing: Promise<void> = Promise.resolve();
   /** 設定エラーを通知済みか（通知はセッション中に1回だけにする） */
@@ -258,6 +262,9 @@ export class PlantUmlServer {
   }
 
   private async ensureStarted(): Promise<RunningServer> {
+    if (this.disposed) {
+      throw new Error(STOPPED_DURING_STARTUP_MESSAGE);
+    }
     if (this.running) {
       if (isSameConfig(this.running.config, this.getConfig())) {
         return this.running;
@@ -276,10 +283,11 @@ export class PlantUmlServer {
   }
 
   private async doStart(): Promise<RunningServer> {
+    // 前のプロセスの終了を待つ間に停止された場合も、起動をやめる
+    const stopCount = this.stopCount;
     // 直前に停止したプロセスがポートを手放してから起動する
     await this.closing;
     const config = this.getConfig();
-    const stopCount = this.stopCount;
 
     const jarPath = resolveJarPath(config.jarPath, this.homedir());
     if (!this.existsSync(jarPath)) {
@@ -311,7 +319,12 @@ export class PlantUmlServer {
       jarPath,
       `-picoweb:${String(port)}`,
     ]);
-    const running: RunningServer = { process: serverProcess, config, port };
+    const running: RunningServer = {
+      process: serverProcess,
+      config,
+      port,
+      stopped: false,
+    };
     this.startingProcess = serverProcess;
 
     let errorOutput = "";
@@ -387,11 +400,38 @@ export class PlantUmlServer {
     const targets = [this.running?.process, this.startingProcess].filter(
       (target): target is PlantUmlProcess => target != null
     );
+    if (this.running) {
+      this.running.stopped = true;
+    }
     this.running = null;
     this.startingProcess = null;
     for (const target of targets) {
       this.closing = Promise.all([this.closing, waitForClose(target)]).then(() => undefined);
       target.kill();
+    }
+  }
+
+  /** サーバーを停止し、以後は起動しない（処理待ちの描画が残っていても、Javaを起動し直さないため） */
+  dispose(): void {
+    this.disposed = true;
+    this.stop();
+  }
+
+  /**
+   * SVGを取得する。
+   * 応答を待つ間に、別の描画が設定の変更に気付いてサーバーを止めた場合は、新しいサーバーで取得し直す
+   */
+  private async requestSvg(encoded: string): Promise<PlantUmlHttpResponse> {
+    for (;;) {
+      const running = await this.ensureStarted();
+      const url = `http://${HOST}:${String(running.port)}/svg/${encoded}`;
+      try {
+        return await this.request(url, this.requestTimeoutMs);
+      } catch (error) {
+        if (!running.stopped || this.disposed) {
+          throw error;
+        }
+      }
     }
   }
 
@@ -402,11 +442,7 @@ export class PlantUmlServer {
    */
   async render(code: string): Promise<PlantUmlRenderResult> {
     try {
-      const running = await this.ensureStarted();
-
-      const encoded = encodePlantUml(code);
-      const url = `http://${HOST}:${String(running.port)}/svg/${encoded}`;
-      const response = await this.request(url, this.requestTimeoutMs);
+      const response = await this.requestSvg(encodePlantUml(code));
       if (response.statusCode === 200) {
         return { svg: response.body };
       }
@@ -458,11 +494,8 @@ export function getPlantUmlServer(): PlantUmlServer {
 }
 
 /**
- * PlantUMLサーバーを停止してインスタンスを破棄する
+ * PlantUMLサーバーを停止する。以後の描画の要求では、サーバーを起動しない
  */
 export function disposePlantUmlServer(): void {
-  if (plantUmlServerInstance) {
-    plantUmlServerInstance.stop();
-    plantUmlServerInstance = null;
-  }
+  getPlantUmlServer().dispose();
 }

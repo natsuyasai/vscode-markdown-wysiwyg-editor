@@ -40,6 +40,33 @@
     かつ PlantUMLサーバーは起動していない
     かつ PlantUMLの描画結果は"PlantUMLサーバー"を含むエラーになる
 
+  シナリオ: 前のプロセスの終了を待っている間に終了処理をすると、新しいプロセスを起動しない
+    前提 PlantUMLサーバーが準備完了になり、SVG"<svg>ok</svg>"を返す
+    かつ PlantUMLサーバーのポートは、起動したプロセスが終了するまで使用中になる
+    かつ PlantUMLのサンプル図を描画する
+    かつ PlantUMLのjarファイル"/opt/plantuml/new.jar"が存在する
+    かつ PlantUMLのjarパス設定を"/opt/plantuml/new.jar"にする
+    もし PlantUMLのサンプル図の描画を要求し、前のプロセスの終了を待っている間に終了処理をする
+    ならば PlantUMLサーバーのプロセスは1回起動されている
+    かつ PlantUMLの描画結果は"起動を中止しました"を含むエラーになる
+
+  シナリオ: 終了処理をした後の描画では、サーバーを起動しない
+    前提 PlantUMLサーバーが準備完了になり、SVG"<svg>ok</svg>"を返す
+    かつ PlantUMLサーバーの終了処理をする
+    もし PlantUMLのサンプル図を描画する
+    ならば PlantUMLサーバーのプロセスは起動されていない
+    かつ PlantUMLの描画結果は"起動を中止しました"を含むエラーになる
+
+  # ---- 描画の途中での設定の変更（formal/quint/plantUmlServer.qnt） ----
+
+  シナリオ: 描画の途中で、別の描画が設定の変更に気付いてサーバーを作り直しても、どちらの描画も成功する
+    前提 PlantUMLサーバーが準備完了になり、SVG"<svg>ok</svg>"を返す
+    かつ PlantUMLのjarファイル"/opt/plantuml/new.jar"が存在する
+    もし PlantUMLのサンプル図の描画中に、jarパス設定を"/opt/plantuml/new.jar"に変えて別の図の描画を要求する
+    ならば PlantUMLサーバーのプロセスは2回起動されている
+    かつ 1回目に起動したPlantUMLサーバーのプロセスは停止されている
+    かつ 同時に要求したPlantUMLの描画結果はすべてSVG"<svg>ok</svg>"になる
+
   # ---- U-02: プロセス終了後の再起動 ----
 
   シナリオ: 起動済みのサーバープロセスが終了したら、次の描画で再起動する

@@ -311,6 +311,24 @@ When(
   }
 );
 
+When(
+  "PlantUMLのサンプル図の描画を要求し、前のプロセスの終了を待っている間に終了処理をする",
+  async function (this: PlantUmlServerWorld) {
+    await harness(this).renderAndDisposeWhileClosing();
+  }
+);
+
+When("PlantUMLサーバーの終了処理をする", function (this: PlantUmlServerWorld) {
+  harness(this).getServer().dispose();
+});
+
+When(
+  "PlantUMLのサンプル図の描画中に、jarパス設定を{string}に変えて別の図の描画を要求する",
+  async function (this: PlantUmlServerWorld, jarPath: string) {
+    await harness(this).renderWhileReconfiguring(jarPath);
+  }
+);
+
 Then("PlantUMLサーバーは起動していない", function (this: PlantUmlServerWorld) {
   assert.strictEqual(harness(this).isServerRunning, false);
 });
