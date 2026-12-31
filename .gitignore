@@ -6,3 +6,5 @@ node_modules
 webview-ui/storybook-static/
 .claude/settings.local.json
 tmp/
+# Quintの検証（formal/）で、実行したフォルダに出力されるログ
+_apalache-out/
