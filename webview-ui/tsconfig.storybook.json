@@ -14,7 +14,9 @@
     ".storybook/**/*",
     "./src/**/*",
     "./scss-modules.d.ts",
-    "../src/message/**/*"
+    "../src/message/**/*",
+    "../src/util/mergeExternalChange.ts",
+    "../src/editor/documentRevisions.ts"
   ],
   "exclude": [
     "src/**/*.spec.ts",

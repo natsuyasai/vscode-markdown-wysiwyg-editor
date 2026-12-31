@@ -1,3 +1,5 @@
+import type { EditOrigin, SaveMessage, UpdateMessage } from "@message/messageTypeToExtention";
+import type { DocumentState } from "@message/messageTypeToWebview";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { removeBlobImageReferences } from "../utilities/imagePathConverter";
 import { isImeComposing } from "../utilities/imeComposition";
@@ -26,8 +28,9 @@ interface UseMarkdownSyncResult {
   documentDirRef: React.RefObject<string>;
   /** 外部（拡張機能）での変更を取り込んだとき、WebViewの編集と競合した箇所があったか */
   hasMergeConflict: boolean;
+  notifyMergeConflict: () => void;
   dismissMergeConflict: () => void;
-  updateMarkdownFromExtension: (text: string) => void;
+  updateMarkdownFromExtension: (text: string, state?: DocumentState) => void;
   handleBaselineLoaded: (serialized: string) => void;
   /** 明示保存: 編集内容を拡張機能へ送り、反映してからファイルを保存させる */
   handleApply: () => void;
@@ -48,6 +51,8 @@ interface UseMarkdownSyncResult {
  * 拡張機能への送り方:
  * - 編集が止まってから update を送る（TextDocument に反映するだけで保存しない。VS Code が未保存状態を管理する）
  * - 保存操作では save を送る（反映してから保存する）
+ * - 送るときに、もとにした内容（origin）を付ける。文書が外部で変わっていれば、拡張機能が編集した部分だけを
+ *   取り込んで送り返す。送った編集がまだ反映されていない更新は、古いため使わない
  */
 export function useMarkdownSync(): UseMarkdownSyncResult {
   const [markdown, setMarkdownState] = useState("");
@@ -64,6 +69,10 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   const documentTextRef = useRef<string | null>(null);
   // 外部から与えた内容をエディタが読み込むのを待っている間は true
   const awaitingExternalLoadRef = useRef(false);
+  // 最後に取り込んだ更新の番号。拡張機能が番号を付けていなければ null
+  const revisionRef = useRef<number | null>(null);
+  // 送った編集の数
+  const sentCountRef = useRef(0);
   const updateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** baseline→currentの差分だけをoriginalに適用した、拡張機能へ送るテキスト（LF）。まだ組み立てられなければ null */
@@ -85,6 +94,22 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     );
   }, []);
 
+  /** 編集を拡張機能へ送る。base は、編集する前に文書にあると認識していた内容 */
+  const postEdit = useCallback((type: "update" | "save", text: string, base: string) => {
+    documentTextRef.current = text;
+    if (revisionRef.current === null) {
+      vscode.postMessage({ type, payload: text });
+      return;
+    }
+    sentCountRef.current++;
+    const origin: EditOrigin = {
+      revision: revisionRef.current,
+      sequence: sentCountRef.current,
+      base,
+    };
+    vscode.postMessage({ type, payload: text, origin } as UpdateMessage | SaveMessage);
+  }, []);
+
   const cancelScheduledUpdate = useCallback(() => {
     if (updateTimerRef.current !== null) {
       clearTimeout(updateTimerRef.current);
@@ -101,9 +126,8 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
       return;
     }
     // original / baselineは更新しない（次回も同じアンカーから再マージする冪等設計）
-    documentTextRef.current = composed;
-    vscode.postMessage({ type: "update", payload: composed });
-  }, [cancelScheduledUpdate, composeText]);
+    postEdit("update", composed, documentTextRef.current ?? composed);
+  }, [cancelScheduledUpdate, composeText, postEdit]);
 
   /** 入力欄の未確定の内容も含めて、すべての編集を送る */
   const flushAllEdits = useCallback(() => {
@@ -156,7 +180,14 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
   }, []);
 
   const updateMarkdownFromExtension = useCallback(
-    (incoming: string) => {
+    (incoming: string, state?: DocumentState) => {
+      if (state !== undefined) {
+        if (state.acknowledged < sentCountRef.current) {
+          // 送った編集がまだ反映されていない。反映した後の内容が続けて届く
+          return;
+        }
+        revisionRef.current = state.revision;
+      }
       // 文書にあると認識している内容と同じ（自分が送った内容など）なら、エディタの内容は変えない
       if (documentTextRef.current !== null && incoming === documentTextRef.current) {
         return;
@@ -174,13 +205,15 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
 
       // 未反映の編集がある: 編集を失わないよう、外部の変更に編集を取り込み、文書にも反映し直す
       const merged = mergeExternalChange(documentText, ours, incoming);
-      setHasMergeConflict(merged.conflict);
+      if (merged.conflict) {
+        setHasMergeConflict(true);
+      }
       loadExternalText(merged.text);
       if (merged.text !== incoming) {
-        vscode.postMessage({ type: "update", payload: merged.text });
+        postEdit("update", merged.text, incoming);
       }
     },
-    [cancelScheduledUpdate, composeText, loadExternalText]
+    [cancelScheduledUpdate, composeText, loadExternalText, postEdit]
   );
 
   // エディタのラウンドトリップ結果を3-wayマージの基準（baseline）として保持
@@ -219,15 +252,10 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     commitPendingInput();
     collectEditorOutput();
     cancelScheduledUpdate();
-    const composed = composeText();
-    if (composed === null) {
-      // エディタ未読み込み: 編集内容の組み立てができないため、現在の内容をそのまま送る
-      vscode.postMessage({ type: "save", payload: markdownRef.current });
-      return;
-    }
-    documentTextRef.current = composed;
-    vscode.postMessage({ type: "save", payload: composed });
-  }, [cancelScheduledUpdate, composeText]);
+    // エディタ未読み込みのときは、編集内容の組み立てができないため、現在の内容をそのまま送る
+    const text = composeText() ?? markdownRef.current;
+    postEdit("save", text, documentTextRef.current ?? text);
+  }, [cancelScheduledUpdate, composeText, postEdit]);
 
   // エクスポートなど、拡張機能が文書を読む処理の前に未反映の編集を送れるようにする
   useEffect(() => {
@@ -253,6 +281,31 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     };
   }, [flushAllEdits]);
 
+  // 編集した直後にタブを閉じると、未保存の確認が出ないまま編集が失われることがある。
+  // フォーカスがほかへ移ったときと、ショートカットの修飾キーを押したときに、待たずに反映する
+  useEffect(() => {
+    const sendUnlessComposing = () => {
+      if (!isImeComposing()) {
+        sendPendingUpdate();
+      }
+    };
+    const sendBeforeShortcut = (event: KeyboardEvent) => {
+      if ((event.key === "Control" || event.key === "Meta") && !event.repeat) {
+        sendUnlessComposing();
+      }
+    };
+    window.addEventListener("blur", sendUnlessComposing);
+    window.addEventListener("keydown", sendBeforeShortcut, true);
+    return () => {
+      window.removeEventListener("blur", sendUnlessComposing);
+      window.removeEventListener("keydown", sendBeforeShortcut, true);
+    };
+  }, [sendPendingUpdate]);
+
+  const notifyMergeConflict = useCallback(() => {
+    setHasMergeConflict(true);
+  }, []);
+
   const dismissMergeConflict = useCallback(() => {
     setHasMergeConflict(false);
   }, []);
@@ -263,6 +316,7 @@ export function useMarkdownSync(): UseMarkdownSyncResult {
     baseUriRef,
     documentDirRef,
     hasMergeConflict,
+    notifyMergeConflict,
     dismissMergeConflict,
     updateMarkdownFromExtension,
     handleBaselineLoaded,

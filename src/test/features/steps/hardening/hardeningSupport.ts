@@ -167,6 +167,13 @@ export class FakeWebviewPanel {
     },
   };
 
+  /** WebViewからのメッセージが届いたことにする */
+  receive(message: unknown): void {
+    for (const listener of this.receiveListeners) {
+      listener(message);
+    }
+  }
+
   onDidDispose(listener: () => void): vscode.Disposable {
     this.disposeListeners.push(listener);
     return new vscode.Disposable(() => undefined);

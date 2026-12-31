@@ -45,6 +45,7 @@ export default function App() {
     handleBaselineLoaded,
     handleApply,
     hasMergeConflict,
+    notifyMergeConflict,
     dismissMergeConflict,
   } = useMarkdownSync();
 
@@ -57,6 +58,7 @@ export default function App() {
     setThemeSetting,
     setCustomCss,
     updateMarkdownFromExtension,
+    notifyMergeConflict,
   });
 
   // カスタムCSS適用

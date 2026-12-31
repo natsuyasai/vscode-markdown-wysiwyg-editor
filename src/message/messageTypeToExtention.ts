@@ -22,9 +22,23 @@ export interface Message {
   payload?: unknown;
 }
 
+/**
+ * WebViewが、どの内容をもとに編集したか。
+ * 送る間に文書が外部で変わっていた場合に、拡張機能が編集だけを取り込むために使う。
+ */
+export interface EditOrigin {
+  /** 最後に取り込んだ更新の番号（DocumentState の revision） */
+  revision: number;
+  /** WebViewが送った編集の通し番号（1始まり） */
+  sequence: number;
+  /** 編集する前に、文書にあるとWebViewが認識していた内容 */
+  base: string;
+}
+
 export interface UpdateMessage extends Message {
   type: "update";
   payload: string;
+  origin?: EditOrigin;
 }
 
 export interface ReloadMessage extends Message {
@@ -35,6 +49,7 @@ export interface ReloadMessage extends Message {
 export interface SaveMessage extends Message {
   type: "save";
   payload: string;
+  origin?: EditOrigin;
 }
 
 /** 文書を元に戻す・やり直す要求（未反映の編集は、先に update で送っておくこと） */

@@ -1,3 +1,4 @@
+import type { EditOrigin } from "@message/messageTypeToExtention";
 import { act, renderHook, type RenderHookResult } from "@testing-library/react";
 import { After, Before, type DocString, Given, Then, When } from "quickpickle";
 import type { QuickPickleWorldInterface } from "quickpickle";
@@ -11,6 +12,7 @@ type SyncHook = RenderHookResult<ReturnType<typeof useMarkdownSync>, unknown>;
 interface SentMessage {
   type: string;
   payload: string;
+  origin?: EditOrigin;
 }
 
 interface SyncHookData {
@@ -65,6 +67,18 @@ Given("拡張機能から次の文書を受信した:", (world: QuickPickleWorld
     syncHook(world).result.current.updateMarkdownFromExtension(text.toString());
   });
 });
+
+Given(
+  "拡張機能から更新{int}番（反映済みの編集{int}番）として次の文書を受信した:",
+  (world: QuickPickleWorldInterface, revision: number, acknowledged: number, text: DocString) => {
+    act(() => {
+      syncHook(world).result.current.updateMarkdownFromExtension(text.toString(), {
+        revision,
+        acknowledged,
+      });
+    });
+  }
+);
 
 Given(
   "エディタが次の内容を読み込んだ:",
@@ -122,6 +136,18 @@ When("タブが隠れる", () => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
   visibility.mockRestore();
+});
+
+When("フォーカスがWebViewの外へ移る", () => {
+  act(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
+});
+
+When("ショートカットの修飾キーを押す", () => {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true }));
+  });
 });
 
 When("ページが閉じられる", () => {
@@ -183,3 +209,14 @@ Then("競合は通知されていない", (world: QuickPickleWorldInterface) => 
 Then("競合が通知されている", (world: QuickPickleWorldInterface) => {
   expect(syncHook(world).result.current.hasMergeConflict).toBe(true);
 });
+
+Then(
+  "保存メッセージのもとにした内容は、更新{int}番・編集{int}番で、次のとおりである:",
+  (world: QuickPickleWorldInterface, revision: number, sequence: number, base: DocString) => {
+    expect(sentMessages(world, "save").at(-1)?.origin).toEqual({
+      revision,
+      sequence,
+      base: base.toString(),
+    });
+  }
+);

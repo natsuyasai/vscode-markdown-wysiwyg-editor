@@ -1,6 +1,7 @@
 import { InitMessage, ThemeSetting } from "@message/messageTypeToExtention";
 import {
   DocumentInfoMessage,
+  DocumentState,
   Message,
   ThemeKind,
   UpdateMessage,
@@ -20,8 +21,13 @@ interface UseExtensionMessagesParams {
   setTheme: React.Dispatch<React.SetStateAction<ThemeKind>>;
   setThemeSetting: React.Dispatch<React.SetStateAction<ThemeSetting>>;
   setCustomCss: React.Dispatch<React.SetStateAction<string>>;
-  updateMarkdownFromExtension: (text: string) => void;
+  updateMarkdownFromExtension: (text: string, state?: DocumentState) => void;
+  /** 拡張機能が編集を取り込んだときに、外部の変更と競合した */
+  notifyMergeConflict?: () => void;
 }
+
+/** 更新の内容と、送った時点の文書の状態 */
+type ExtensionUpdate = [text: string, state?: DocumentState];
 
 /** 拡張機能からの連続した更新を1つにまとめる待ち時間（ms）。編集内容の取り込みを遅らせすぎない短さにする */
 export const EXTENSION_UPDATE_DEBOUNCE_MS = 50;
@@ -37,22 +43,26 @@ export function useExtensionMessages({
   setThemeSetting,
   setCustomCss,
   updateMarkdownFromExtension,
+  notifyMergeConflict,
 }: UseExtensionMessagesParams): void {
   // 最新の取り込み処理を参照しつつ、デバウンスは1つだけ作る（メッセージごとに作ると、まとめ処理にならない）
   const updateMarkdownFromExtensionRef = useRef(updateMarkdownFromExtension);
   updateMarkdownFromExtensionRef.current = updateMarkdownFromExtension;
   const applyExtensionUpdate = useMemo(() => {
-    const apply: DebouncedFunction<(text: string) => void> = debounce((text: string) => {
-      if (isImeComposing()) {
-        // 変換が確定するまで待つ
-        apply(text);
-        return;
-      }
-      // 取り込みからエディタへの反映までの間に入力された文字が失われないよう、同期的に反映する
-      flushSync(() => {
-        updateMarkdownFromExtensionRef.current(text);
-      });
-    }, EXTENSION_UPDATE_DEBOUNCE_MS);
+    const apply: DebouncedFunction<(...update: ExtensionUpdate) => void> = debounce(
+      (...update: ExtensionUpdate) => {
+        if (isImeComposing()) {
+          // 変換が確定するまで待つ
+          apply(...update);
+          return;
+        }
+        // 取り込みからエディタへの反映までの間に入力された文字が失われないよう、同期的に反映する
+        flushSync(() => {
+          updateMarkdownFromExtensionRef.current(...update);
+        });
+      },
+      EXTENSION_UPDATE_DEBOUNCE_MS
+    );
     return apply;
   }, []);
   useEffect(() => () => applyExtensionUpdate.cancel(), [applyExtensionUpdate]);
@@ -63,8 +73,12 @@ export function useExtensionMessages({
       switch (message.type) {
         case "update":
           {
-            const { payload, reason } = message as UpdateMessage;
-            applyExtensionUpdate(payload);
+            const { payload, reason, state, conflict } = message as UpdateMessage;
+            if (conflict) {
+              notifyMergeConflict?.();
+            }
+            const update: ExtensionUpdate = state === undefined ? [payload] : [payload, state];
+            applyExtensionUpdate(...update);
             if (reason !== undefined) {
               // 元に戻す・やり直しの結果は、続けて入力する前に表示されるよう待たずに取り込む
               applyExtensionUpdate.flush();
@@ -119,6 +133,7 @@ export function useExtensionMessages({
       setThemeSetting,
       setCustomCss,
       applyExtensionUpdate,
+      notifyMergeConflict,
     ]
   );
 

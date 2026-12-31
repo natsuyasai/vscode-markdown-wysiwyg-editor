@@ -19,6 +19,7 @@
       | {"type":"update","payload":"# 見出し"}                                                                              |
       | {"type":"save","payload":"# 見出し"}                                                                                |
       | {"type":"save","payload":""}                                                                                       |
+      | {"type":"update","payload":"# 見出し","origin":{"revision":1,"sequence":2,"base":"# 元"}}                             |
       | {"type":"reload"}                                                                                                  |
       | {"type":"undo"}                                                                                                    |
       | {"type":"redo"}                                                                                                    |
@@ -56,6 +57,8 @@
       | 42                                                                                                  |
       | []                                                                                                  |
       | {}                                                                                                  |
+      | {"type":"update","payload":"# 見出し","origin":{"revision":"1","sequence":2,"base":"# 元"}}           |
+      | {"type":"save","payload":"# 見出し","origin":{"revision":1,"sequence":2}}                              |
       | {"type":"unknown"}                                                                                  |
       | {"type":123}                                                                                        |
       | {"type":"update"}                                                                                   |

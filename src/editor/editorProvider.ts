@@ -30,7 +30,8 @@ import { getCustomCssBaseDir, reportCustomCssErrorsOnce } from "./customCssWarni
 import { registerEditorCommands } from "./editorCommands";
 import { EditorPanels, flushBeforeManualSave } from "./editorPanels";
 import { EDITOR_VIEW_TYPE } from "./openLocalFile";
-import { WebviewDocumentSync } from "./webviewDocumentSync";
+import { TaskLanes } from "./taskLanes";
+import { defaultDocumentSyncOperations, WebviewDocumentSync } from "./webviewDocumentSync";
 import { buildWebviewHtml } from "./webviewHtml";
 import * as fs from "fs";
 import * as path from "path";
@@ -210,18 +211,27 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
       exists: (fsPath) => fs.existsSync(fsPath),
     };
 
-    function updateWebview(reason?: UpdateMessage["reason"]) {
+    function updateWebview(reason?: UpdateMessage["reason"], conflict = false) {
       // WebViewは常にLFで扱う。ローカル画像パスとリンクパスを表示用URIに変換して送る
       const lfText = document.getText().replace(/\r\n/g, "\n");
       webviewPanel.webview.postMessage({
         type: "update",
         payload: convertPathsForDisplay(lfText, pathEnv, pathRegistry),
         ...(reason !== undefined && { reason }),
+        state: documentSync.nextState(),
+        ...(conflict && { conflict }),
       } satisfies UpdateMessage);
     }
     // WebViewの内容を TextDocument に反映・保存する（表示用URIは元の表記に戻す）
-    const documentSync = new WebviewDocumentSync(document, (text) =>
-      restorePathsFromDisplay(text, pathEnv, pathRegistry)
+    const documentSync = new WebviewDocumentSync(
+      document,
+      (text) => restorePathsFromDisplay(text, pathEnv, pathRegistry),
+      {
+        ...defaultDocumentSyncOperations,
+        sendDocument: (conflict) => {
+          updateWebview(undefined, conflict);
+        },
+      }
     );
 
     // Update the webview when the document changes
@@ -245,41 +255,45 @@ export class EditorProvider implements vscode.CustomTextEditorProvider {
 
     // Receive message from the webview.
     // メッセージは届いた順に1つずつ処理する（反映の途中で保存やエクスポートが割り込まないようにする）
-    let messageQueue: Promise<void> = Promise.resolve();
+    const lanes = new TaskLanes((error) => {
+      console.error("Markdown WYSIWYG Editor: failed to handle a webview message", error);
+    });
     const webviewReceiveMessageSubscription = webviewPanel.webview.onDidReceiveMessage(
       (e: Message) => {
-        messageQueue = messageQueue
-          .then(() =>
-            handleMessage(e, {
-              document,
-              webviewPanel,
-              extensionPath: this.context.extensionPath,
-              applyWebviewText: (text) => documentSync.apply(text),
-              saveWebviewText: (text) => documentSync.save(text),
-              updateWebview: () => {
-                updateWebview();
-              },
-              updateTheme,
-              sendDocumentInfo,
-              sendSettings,
-              getThemeKind: () => EditorProvider.getThemeKind(),
-              completeFlush: (requestId) => {
-                editorPanel.completeFlush(requestId);
-              },
-              onInitialized: () => {
-                editorPanel.markReady();
-                anchorReveal.ready(document.uri.toString(), (anchor) => {
-                  void webviewPanel.webview.postMessage({
-                    type: "revealAnchor",
-                    payload: { anchor },
-                  } satisfies RevealAnchorMessage);
-                });
-              },
-            })
-          )
-          .catch((error: unknown) => {
-            console.error("Markdown WYSIWYG Editor: failed to handle a webview message", error);
-          });
+        lanes.run("document", () =>
+          handleMessage(e, {
+            document,
+            webviewPanel,
+            extensionPath: this.context.extensionPath,
+            applyWebviewText: (text, origin) => documentSync.apply(text, origin),
+            saveWebviewText: (text, origin) => documentSync.save(text, origin),
+            runInBackground: (lane, task) => {
+              lanes.run(lane, task);
+            },
+            onWebviewStarted: () => {
+              documentSync.restart();
+            },
+            updateWebview: () => {
+              updateWebview();
+            },
+            updateTheme,
+            sendDocumentInfo,
+            sendSettings,
+            getThemeKind: () => EditorProvider.getThemeKind(),
+            completeFlush: (requestId) => {
+              editorPanel.completeFlush(requestId);
+            },
+            onInitialized: () => {
+              editorPanel.markReady();
+              anchorReveal.ready(document.uri.toString(), (anchor) => {
+                void webviewPanel.webview.postMessage({
+                  type: "revealAnchor",
+                  payload: { anchor },
+                } satisfies RevealAnchorMessage);
+              });
+            },
+          })
+        );
       }
     );
 

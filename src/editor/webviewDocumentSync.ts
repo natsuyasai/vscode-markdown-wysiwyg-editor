@@ -1,4 +1,10 @@
 import * as vscode from "vscode";
+import type { EditOrigin } from "../message/messageTypeToExtention";
+import type { DocumentState } from "../message/messageTypeToWebview";
+import { DocumentRevisions } from "./documentRevisions";
+
+/** 反映の途中で文書が変わったときに、やり直す回数の上限 */
+const MAX_APPLY_ATTEMPTS = 5;
 
 /** 置き換え範囲（文字オフセット）と、その範囲に入れるテキスト */
 export interface TextReplacement {
@@ -61,9 +67,11 @@ export interface DocumentSyncOperations {
   applyEdit: (edit: vscode.WorkspaceEdit) => PromiseLike<boolean>;
   save: (document: vscode.TextDocument) => PromiseLike<boolean>;
   showError: (message: string) => void;
+  /** 行き違いを取り込んだ後の文書の内容を、WebViewへ送る */
+  sendDocument?: (conflict: boolean) => void;
 }
 
-const defaultOperations: DocumentSyncOperations = {
+export const defaultDocumentSyncOperations: DocumentSyncOperations = {
   applyEdit: (edit) => vscode.workspace.applyEdit(edit),
   save: (document) => document.save(),
   showError: (message) => {
@@ -76,6 +84,7 @@ const defaultOperations: DocumentSyncOperations = {
  * - 反映（update）: TextDocument を更新するだけで保存しない。VS Code が未保存状態を管理する
  * - 保存（save）: 反映してから TextDocument を保存する
  * - WebViewの内容（表示用URI・LF）は restore で元の表記に戻し、文書の改行コードに揃える
+ * - WebViewがまだ知らない外部の変更があれば、編集した部分だけを取り込み、結果をWebViewへ送り返す
  * - 自分が反映した変更（エコー）をWebViewへ送り返さないよう判定できる
  */
 export class WebviewDocumentSync {
@@ -83,17 +92,74 @@ export class WebviewDocumentSync {
   private expectedText: string | undefined;
   /** save() による保存の最中か */
   private saving = false;
+  private readonly revisions = new DocumentRevisions();
 
   constructor(
     private readonly document: vscode.TextDocument,
     private readonly restore: (webviewText: string) => string,
-    private readonly operations: DocumentSyncOperations = defaultOperations
+    private readonly operations: DocumentSyncOperations = defaultDocumentSyncOperations
   ) {}
 
-  /** WebViewの内容を TextDocument に反映する。反映できなければ通知して false を返す */
-  async apply(webviewText: string): Promise<boolean> {
+  /** WebViewが（再）読み込みされた */
+  restart(): void {
+    this.revisions.restart();
+  }
+
+  /** 文書の内容をWebViewへ送るときに付ける状態 */
+  nextState(): DocumentState {
+    return this.revisions.next();
+  }
+
+  /**
+   * WebViewの内容を TextDocument に反映する。反映できなければ通知して false を返す
+   * @param origin WebViewがもとにした内容。省略すると、行き違いがないものとして扱う
+   */
+  async apply(webviewText: string, origin?: EditOrigin): Promise<boolean> {
+    const result = await this.applyEdits(webviewText, origin);
+    if (origin) {
+      this.revisions.acknowledge(origin);
+      if (this.revisions.isStale(origin)) {
+        this.operations.sendDocument?.(result.conflict);
+      }
+    }
+    if (!result.applied) {
+      this.operations.showError("Markdown WYSIWYG Editor: 編集内容を文書に反映できませんでした。");
+    }
+    return result.applied;
+  }
+
+  private async applyEdits(
+    webviewText: string,
+    origin: EditOrigin | undefined
+  ): Promise<{ applied: boolean; conflict: boolean }> {
+    const edited = this.restoreToLf(webviewText);
+    const base = origin === undefined ? "" : this.restoreToLf(origin.base);
+    for (let attempt = 1; ; attempt++) {
+      const version = this.document.version;
+      const { text, conflict } = this.revisions.reconcile(
+        edited,
+        base,
+        toDocumentEol(this.document.getText(), "\n"),
+        origin
+      );
+      if (await this.replaceText(text)) {
+        return { applied: true, conflict };
+      }
+      // 反映の途中で文書が変わると、VS Codeは編集を拒否する。変わった後の文書に反映し直す
+      if (this.document.version === version || attempt >= MAX_APPLY_ATTEMPTS) {
+        return { applied: false, conflict: false };
+      }
+    }
+  }
+
+  private restoreToLf(webviewText: string): string {
+    return toDocumentEol(this.restore(toDocumentEol(webviewText, "\n")), "\n");
+  }
+
+  /** 文書の内容を置き換える（text はLF） */
+  private async replaceText(text: string): Promise<boolean> {
     const eol = this.document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
-    const target = toDocumentEol(this.restore(webviewText.replace(/\r\n/g, "\n")), eol);
+    const target = toDocumentEol(text, eol);
     const current = this.document.getText();
     if (target === current) {
       return true;
@@ -120,14 +186,13 @@ export class WebviewDocumentSync {
     }
     if (!applied) {
       this.expectedText = undefined;
-      this.operations.showError("Markdown WYSIWYG Editor: 編集内容を文書に反映できませんでした。");
     }
     return applied;
   }
 
   /** WebViewの内容を反映してから保存する。失敗したら通知して false を返す */
-  async save(webviewText: string): Promise<boolean> {
-    if (!(await this.apply(webviewText))) {
+  async save(webviewText: string, origin?: EditOrigin): Promise<boolean> {
+    if (!(await this.apply(webviewText, origin))) {
       return false;
     }
     if (!this.document.isDirty) {

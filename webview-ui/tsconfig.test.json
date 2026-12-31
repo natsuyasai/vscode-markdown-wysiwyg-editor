@@ -13,7 +13,9 @@
     "./vitest.setup.ts",
     "__mocks__/**/*",
     "./src/**/*",
-    "../src/message/**/*"
+    "../src/message/**/*",
+    "../src/util/mergeExternalChange.ts",
+    "../src/editor/documentRevisions.ts"
   ],
   "exclude": [
     "src/**/*.stories.ts",

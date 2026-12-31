@@ -7,6 +7,7 @@ import {
   ThemeKind,
 } from "../message/messageTypeToWebview";
 import {
+  EditOrigin,
   ExportBlogHtmlMessage,
   ExportHtmlMessage,
   ExportDiagramImages,
@@ -15,7 +16,9 @@ import {
   OpenFileMessage,
   RenderPlantUmlMessage,
   SaveImageMessage,
+  SaveMessage,
   SaveSettingsMessage,
+  UpdateMessage,
 } from "../message/messageTypeToExtention";
 import { isValidWebviewMessage } from "../message/validateWebviewMessage";
 import { saveImageLocally } from "./imageStorage";
@@ -48,9 +51,16 @@ export interface MessageHandlerContext {
   webviewPanel: vscode.WebviewPanel;
   extensionPath: string;
   /** WebViewの内容を TextDocument に反映する（保存はしない） */
-  applyWebviewText: (text: string) => Promise<boolean>;
+  applyWebviewText: (text: string, origin?: EditOrigin) => Promise<boolean>;
   /** WebViewの内容を TextDocument に反映してから保存する */
-  saveWebviewText: (text: string) => Promise<boolean>;
+  saveWebviewText: (text: string, origin?: EditOrigin) => Promise<boolean>;
+  /**
+   * 時間のかかる処理を、編集の反映や保存を待たせずに実行する（同じ lane の処理は順番に行う）。
+   * 省略時は、終わるまで待つ
+   */
+  runInBackground?: (lane: string, task: () => Promise<void>) => void;
+  /** WebViewが（再）読み込みされ、最初の内容を求めてきた */
+  onWebviewStarted?: () => void;
   updateWebview: () => void;
   updateTheme: () => void;
   sendDocumentInfo: () => void;
@@ -75,8 +85,28 @@ export async function handleMessage(
   const exportOperations = context.exportOperations ?? defaultExportOperations;
   if (!isValidWebviewMessage(message)) return; // 不正な形式のメッセージは無視する
 
+  const inBackground = async (lane: string, task: () => Promise<void>): Promise<void> => {
+    if (context.runInBackground) {
+      context.runInBackground(lane, task);
+    } else {
+      await task();
+    }
+  };
+  /** エクスポートする内容は、要求を受け取った時点のものにする（図の画像と食い違わないようにする） */
+  const runExport = (task: (request: ExportRequest) => Promise<void>): Promise<void> => {
+    const request: ExportRequest = {
+      markdown: document.getText(),
+      document,
+      webviewPanel,
+      getThemeKind: context.getThemeKind,
+      operations: exportOperations,
+    };
+    return inBackground("export", () => task(request));
+  };
+
   switch (message.type) {
     case "init":
+      context.onWebviewStarted?.();
       context.updateTheme();
       context.sendDocumentInfo();
       context.sendSettings();
@@ -87,14 +117,14 @@ export async function handleMessage(
     case "update":
       // WebViewでの編集を TextDocument に反映する（保存はしない。VS Code が未保存状態を管理する）
       if (typeof message.payload === "string") {
-        await context.applyWebviewText(message.payload);
+        await context.applyWebviewText(message.payload, (message as UpdateMessage).origin);
       }
       return;
 
     case "save":
       // 明示保存: 反映してから保存する
       if (typeof message.payload === "string") {
-        await context.saveWebviewText(message.payload);
+        await context.saveWebviewText(message.payload, (message as SaveMessage).origin);
       }
       return;
 
@@ -115,7 +145,9 @@ export async function handleMessage(
       return;
 
     case "renderPlantUml":
-      await handleRenderPlantUml(message as RenderPlantUmlMessage, webviewPanel);
+      await inBackground("plantUml", () =>
+        handleRenderPlantUml(message as RenderPlantUmlMessage, webviewPanel)
+      );
       return;
 
     case "saveSettings":
@@ -130,33 +162,15 @@ export async function handleMessage(
       return;
 
     case "exportHtml":
-      await handleExportHtml(
-        message as ExportHtmlMessage,
-        document,
-        webviewPanel,
-        context.getThemeKind,
-        exportOperations
-      );
+      await runExport((request) => handleExportHtml(message as ExportHtmlMessage, request));
       return;
 
     case "exportBlogHtml":
-      await handleExportBlogHtml(
-        message as ExportBlogHtmlMessage,
-        document,
-        webviewPanel,
-        context.getThemeKind,
-        exportOperations
-      );
+      await runExport((request) => handleExportBlogHtml(message as ExportBlogHtmlMessage, request));
       return;
 
     case "exportPdf":
-      await handleExportPdf(
-        message as ExportPdfMessage,
-        document,
-        webviewPanel,
-        context.getThemeKind,
-        exportOperations
-      );
+      await runExport((request) => handleExportPdf(message as ExportPdfMessage, request));
       return;
 
     case "flushed":
@@ -219,6 +233,16 @@ export function chooseThemeConfigurationTarget(
   return inspected?.workspaceValue !== undefined
     ? vscode.ConfigurationTarget.Workspace
     : vscode.ConfigurationTarget.Global;
+}
+
+/** エクスポートの要求 */
+interface ExportRequest {
+  /** 要求を受け取った時点の文書の内容 */
+  markdown: string;
+  document: vscode.TextDocument;
+  webviewPanel: vscode.WebviewPanel;
+  getThemeKind: () => ThemeKind;
+  operations: ExportOperations;
 }
 
 /** エクスポートする文書の場所と名前 */
@@ -302,14 +326,11 @@ interface HtmlFileExportSpec {
 
 async function handleExportHtmlFile(
   spec: HtmlFileExportSpec,
-  document: vscode.TextDocument,
-  webviewPanel: vscode.WebviewPanel,
-  getThemeKind: () => ThemeKind,
-  exportOperations: ExportOperations
+  { markdown, document, webviewPanel, getThemeKind, operations }: ExportRequest
 ): Promise<void> {
   try {
     const { basePath, baseName } = getExportLocation(document);
-    const saveUri = await exportOperations.showSaveDialog({
+    const saveUri = await operations.showSaveDialog({
       defaultUri: vscode.Uri.file(path.join(basePath, baseName + spec.fileNameSuffix)),
       filters: {
         "HTML files": ["html"],
@@ -328,7 +349,7 @@ async function handleExportHtmlFile(
       mermaidImages: buildMermaidImageMap(spec.diagramImages?.mermaidImages),
       plantUmlImages: buildPlantUmlImageMap(spec.diagramImages?.plantUmlImages),
     };
-    exportToHtml(document.getText(), basePath, saveUri.fsPath, spec.buildOptions(base, settings));
+    exportToHtml(markdown, basePath, saveUri.fsPath, spec.buildOptions(base, settings));
 
     reportExportResult(webviewPanel, {
       success: true,
@@ -341,13 +362,7 @@ async function handleExportHtmlFile(
   }
 }
 
-async function handleExportHtml(
-  message: ExportHtmlMessage,
-  document: vscode.TextDocument,
-  webviewPanel: vscode.WebviewPanel,
-  getThemeKind: () => ThemeKind,
-  exportOperations: ExportOperations
-): Promise<void> {
+async function handleExportHtml(message: ExportHtmlMessage, request: ExportRequest): Promise<void> {
   await handleExportHtmlFile(
     {
       fileNameSuffix: ".html",
@@ -356,19 +371,13 @@ async function handleExportHtml(
       diagramImages: message.payload,
       buildOptions: (base) => base,
     },
-    document,
-    webviewPanel,
-    getThemeKind,
-    exportOperations
+    request
   );
 }
 
 async function handleExportBlogHtml(
   message: ExportBlogHtmlMessage,
-  document: vscode.TextDocument,
-  webviewPanel: vscode.WebviewPanel,
-  getThemeKind: () => ThemeKind,
-  exportOperations: ExportOperations
+  request: ExportRequest
 ): Promise<void> {
   await handleExportHtmlFile(
     {
@@ -382,26 +391,20 @@ async function handleExportBlogHtml(
         useShadowDom: settings.config.get<boolean>("blogExport.useShadowDom", false),
       }),
     },
-    document,
-    webviewPanel,
-    getThemeKind,
-    exportOperations
+    request
   );
 }
 
 async function handleExportPdf(
   message: ExportPdfMessage,
-  document: vscode.TextDocument,
-  webviewPanel: vscode.WebviewPanel,
-  getThemeKind: () => ThemeKind,
-  exportOperations: ExportOperations
+  { markdown, document, webviewPanel, getThemeKind, operations }: ExportRequest
 ): Promise<void> {
   try {
     const { basePath, baseName } = getExportLocation(document);
     const settings = resolveExportSettings(document, getThemeKind);
 
     // 一時HTMLファイルを生成
-    const htmlContent = generateHtmlForPdf(document.getText(), basePath, {
+    const htmlContent = generateHtmlForPdf(markdown, basePath, {
       theme: settings.theme,
       title: baseName,
       embedImages: true,
@@ -412,7 +415,7 @@ async function handleExportPdf(
     const tempHtmlPath = writePdfTempHtml(htmlContent, baseName);
 
     // ブラウザで開く（一時HTMLは、次のエクスポート時と拡張機能の終了時に削除する）
-    await exportOperations.openExternal(vscode.Uri.file(tempHtmlPath));
+    await operations.openExternal(vscode.Uri.file(tempHtmlPath));
 
     const successMessage = "ブラウザでHTMLを開きました。印刷機能からPDFとして保存してください。";
     reportExportResult(webviewPanel, {

@@ -49,6 +49,17 @@ function isExportPayload(payload: unknown): boolean {
   );
 }
 
+/** update / save の origin: 省略可。指定する場合は、番号と元の内容がそろっている */
+function isOptionalEditOrigin(origin: unknown): boolean {
+  return (
+    origin === undefined ||
+    (isRecord(origin) &&
+      Number.isInteger(origin.revision) &&
+      Number.isInteger(origin.sequence) &&
+      isString(origin.base))
+  );
+}
+
 const acceptAnyPayload: PayloadValidator = () => true;
 
 /**
@@ -85,6 +96,9 @@ function isMessageType(value: unknown): value is MessageType {
  */
 export function isValidWebviewMessage(raw: unknown): raw is Message {
   if (!isRecord(raw) || !isMessageType(raw.type)) {
+    return false;
+  }
+  if ((raw.type === "update" || raw.type === "save") && !isOptionalEditOrigin(raw.origin)) {
     return false;
   }
   return PAYLOAD_VALIDATORS[raw.type](raw.payload);
